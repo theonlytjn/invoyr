@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type React from "react";
 import { useRouter } from "next/navigation";
 import {
   MoreHorizontalIcon,
@@ -41,9 +42,15 @@ interface Props {
   clientCc?: string[] | null;
   /** The subject the compose box starts with. */
   defaultSubject: string;
+  /**
+   * "menu" is the ⋯ dropdown in the top bar. "panel" is the row of main
+   * actions in the sidebar card above the payment link — same handlers and
+   * dialogs, just laid out as clearly marked buttons.
+   */
+  variant?: "menu" | "panel";
 }
 
-export default function InvoiceActions({ invoice, clientEmail, clientCc, defaultSubject }: Props) {
+export default function InvoiceActions({ invoice, clientEmail, clientCc, defaultSubject, variant = "menu" }: Props) {
   const router = useRouter();
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [creditNoteOpen, setCreditNoteOpen] = useState(false);
@@ -121,8 +128,49 @@ export default function InvoiceActions({ invoice, clientEmail, clientCc, default
   const remainingBalance =
     invoice.total + (invoice.late_fee_amount ?? 0) - invoice.amount_paid - (invoice.credit_applied ?? 0);
 
+  // Panel: View PDF, Download PDF, Send (first time) or Send reminder, Record payment.
+  const panelButtons: { key: string; label: string; icon: React.ReactNode; onClick: () => void; disabled?: boolean }[] = [
+    { key: "view", label: "View PDF", icon: <EyeIcon size={16} />, onClick: handleViewPdf },
+    { key: "download", label: "Download PDF", icon: <DownloadIcon size={16} />, onClick: handleDownloadPdf },
+  ];
+  if (canSend) {
+    panelButtons.push({ key: "send", label: "Send invoice", icon: <SendIcon size={16} />, onClick: () => setComposeOpen(true) });
+  } else if (canRemind) {
+    panelButtons.push({
+      key: "remind",
+      label: reminding ? "Sending…" : "Send reminder",
+      icon: <SendIcon size={16} />,
+      onClick: handleRemind,
+      disabled: reminding,
+    });
+  }
+  if (canPay) {
+    panelButtons.push({ key: "pay", label: "Record payment", icon: <CreditCardIcon size={16} />, onClick: () => setPaymentOpen(true) });
+  }
+  const panelCols =
+    panelButtons.length >= 4 ? "grid-cols-2 2xl:grid-cols-4" : panelButtons.length === 3 ? "grid-cols-3" : "grid-cols-2";
+
   return (
     <>
+      {variant === "panel" ? (
+        <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-5 space-y-3">
+          <h3 className="font-semibold text-neutral-950 dark:text-neutral-50 text-base">Actions</h3>
+          <div className={`grid ${panelCols} gap-2`}>
+            {panelButtons.map((b) => (
+              <Button
+                key={b.key}
+                variant="outline"
+                onClick={b.onClick}
+                disabled={b.disabled}
+                className="w-full min-w-0 px-2"
+              >
+                {b.icon}
+                <span className="truncate">{b.label}</span>
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="icon" aria-label="Invoice actions">
@@ -192,6 +240,7 @@ export default function InvoiceActions({ invoice, clientEmail, clientCc, default
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      )}
 
       <SendInvoiceDialog
         open={composeOpen}

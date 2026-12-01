@@ -14,6 +14,7 @@ import { INVOICE_SENT_COPY } from "@/config/email-copy";
 import CopyPaymentLink from "@/components/invoices/CopyPaymentLink";
 import { TEMPLATE_MAP } from "@/components/invoice-templates";
 import type { Metadata } from "next";
+import FitToWidth from "@/components/invoices/FitToWidth";
 import InvoiceAttachments from "@/components/invoices/InvoiceAttachments";
 import { buildInvoiceHistory } from "@/lib/invoice-history";
 import type { Invoice, InvoiceItem, Client, CreditNote, InvoiceAttachment } from "@/lib/supabase/types";
@@ -135,8 +136,8 @@ export default async function InvoiceDetailPage({ params }: Props) {
       />
 
       <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2 overflow-auto border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-900 p-4">
-          <div style={{ transform: "scale(0.8)", transformOrigin: "top left", width: "794px" }}>
+        <div className="xl:col-span-2 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-900 p-4">
+          <FitToWidth>
             <Template
               invoice={invoice}
               items={items}
@@ -145,7 +146,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
               totals={{ subtotal: totals.subtotal, vatAmount: totals.vat_amount, discount: totals.discount, total: totals.total }}
               showInvoyrBranding={showInvoyrBranding}
             />
-          </div>
+          </FitToWidth>
         </div>
 
         <div className="space-y-4">
@@ -213,6 +214,14 @@ export default async function InvoiceDetailPage({ params }: Props) {
               })()}
             </dl>
           </div>
+
+          <InvoiceActions
+            variant="panel"
+            invoice={invoice}
+            clientEmail={client?.email ?? null}
+            clientCc={client?.cc_emails ?? []}
+            defaultSubject={INVOICE_SENT_COPY.subject(invoice.invoice_number, org.name)}
+          />
 
           {invoice.public_token && invoice.status !== "void" && (
             <CopyPaymentLink url={`${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.invoyr.io"}/pay/${invoice.public_token}`} />

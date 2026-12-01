@@ -12,6 +12,7 @@ import EstimateStatusBadge from "@/components/estimates/EstimateStatusBadge";
 import EstimateActions from "@/components/estimates/EstimateActions";
 import { TEMPLATE_MAP } from "@/components/invoice-templates";
 import type { Metadata } from "next";
+import FitToWidth from "@/components/invoices/FitToWidth";
 import type { Estimate, EstimateItem, Client, Invoice, InvoiceItem } from "@/lib/supabase/types";
 
 const ACTION_LABELS: Record<string, string> = {
@@ -125,8 +126,8 @@ export default async function EstimateDetailPage({ params }: Props) {
       />
 
       <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2 overflow-auto border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-900 p-4">
-          <div style={{ transform: "scale(0.8)", transformOrigin: "top left", width: "794px" }}>
+        <div className="xl:col-span-2 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-900 p-4">
+          <FitToWidth>
             <Template
               invoice={previewInvoice}
               items={previewItems}
@@ -136,7 +137,7 @@ export default async function EstimateDetailPage({ params }: Props) {
               documentType="estimate"
               showInvoyrBranding={showInvoyrBranding}
             />
-          </div>
+          </FitToWidth>
         </div>
 
         <div className="space-y-4">
