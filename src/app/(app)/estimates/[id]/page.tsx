@@ -126,8 +126,8 @@ export default async function EstimateDetailPage({ params }: Props) {
       />
 
       <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2 border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-900 p-4">
-          <FitToWidth>
+        <div className="xl:col-span-2">
+          <FitToWidth frameClassName="border border-neutral-200 dark:border-neutral-800 rounded-xl bg-neutral-50 dark:bg-neutral-900 p-4">
             <Template
               invoice={previewInvoice}
               items={previewItems}
