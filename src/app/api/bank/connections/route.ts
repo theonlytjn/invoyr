@@ -10,6 +10,9 @@ export async function GET() {
     .from("bank_connections")
     .select("id, account_id, account_name, account_type, currency, last_synced_at, created_at")
     .eq("org_id", org.id)
+    // Uploaded statements live under a "csv" connection with no live bank link;
+    // only real bank connections can be synced.
+    .neq("provider", "csv")
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

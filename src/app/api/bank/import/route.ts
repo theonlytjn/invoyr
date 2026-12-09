@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
     .select("*")
     .in("id", ids)
     .eq("org_id", org.id)
+    .eq("direction", "out")
     .is("expense_id", null);
 
   if (fetchErr) return NextResponse.json({ error: fetchErr.message }, { status: 500 });
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
     // Link the bank transaction to the new expense
     await supabase
       .from("bank_transactions")
-      .update({ expense_id: expense.id })
+      .update({ expense_id: expense.id, reconciled_at: new Date().toISOString() })
       .eq("id", txn.id);
 
     imported.push(expense.id);

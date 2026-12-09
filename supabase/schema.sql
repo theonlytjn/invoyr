@@ -1701,3 +1701,8 @@ do $$ begin
       for each row execute function public.guard_locked_invoice_items();
   end if;
 end $$;
+
+-- Bank transactions carry a direction (amount is always positive). TrueLayer
+-- rows stored before this were all money out, hence the default.
+alter table public.bank_transactions add column if not exists direction text not null default 'out' check (direction in ('in','out'));
+create index if not exists bank_transactions_unreconciled_idx on public.bank_transactions(org_id, date desc) where reconciled_at is null and ignored = false;

@@ -42,11 +42,19 @@ export default async function AccountsPage({
   const data = await loadAccountsData(supabase, org.id, from, to);
   const summary = summariseFor(org, data, from, to, basis);
 
-  const { count: reviewCount } = await supabase
-    .from("expenses")
-    .select("id", { count: "exact", head: true })
-    .eq("org_id", org.id)
-    .eq("status", "review");
+  const [{ count: reviewCount }, { count: unreconciled }] = await Promise.all([
+    supabase
+      .from("expenses")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id)
+      .eq("status", "review"),
+    supabase
+      .from("bank_transactions")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id)
+      .is("reconciled_at", null)
+      .eq("ignored", false),
+  ]);
 
   const periodExpenses = data.expenses.filter((e) => e.status === "approved");
   const checks = {
@@ -56,6 +64,7 @@ export default async function AccountsPage({
       (i) => ["sent", "issued", "overdue", "partial"].includes(i.status) && i.issue_date >= from && i.issue_date <= to
     ).length,
     draftInvoices: data.invoices.filter((i) => i.status === "draft" && i.issue_date >= from && i.issue_date <= to).length,
+    unreconciled: unreconciled ?? 0,
   };
 
   return (
@@ -63,12 +72,22 @@ export default async function AccountsPage({
       <Topbar
         title="Accounts"
         actions={
-          <Link
-            href="/help/accounts-for-accountants"
-            className="text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"
-          >
-            How this works
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/help/accounts-for-accountants"
+              className="hidden sm:inline text-sm text-neutral-500 hover:text-neutral-900 dark:hover:text-neutral-100"
+            >
+              How this works
+            </Link>
+            {roleCanDo(role, "manage_books") && (
+              <Link
+                href="/accounts/reconcile"
+                className="px-3 py-1.5 text-sm border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-800"
+              >
+                Reconcile bank
+              </Link>
+            )}
+          </div>
         }
       />
       <div className="p-4 sm:p-6">

@@ -61,11 +61,13 @@ export async function POST(
 
   const transactions = await getTransactions(accessToken, connection.account_id, from, to);
 
-  // Only store debits (negative amounts = money leaving the account = expenses)
-  const debits = transactions.filter((t) => t.amount < 0);
+  // Store money out (for expenses) and money in (for reconciling against
+  // invoices). Amounts are kept positive with a direction.
+  const debits = transactions.filter((t) => t.amount !== 0);
 
   if (debits.length > 0) {
     const rows = debits.map((t) => ({
+      direction: t.amount < 0 ? "out" : "in",
       org_id: org.id,
       connection_id: id,
       transaction_id: t.transaction_id,
@@ -93,6 +95,7 @@ export async function POST(
     .from("bank_transactions")
     .select("*", { count: "exact", head: true })
     .eq("connection_id", id)
+    .eq("direction", "out")
     .is("expense_id", null);
 
   return NextResponse.json({ ok: true, synced: debits.length, pending: count ?? 0 });

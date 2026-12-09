@@ -15,7 +15,7 @@ interface Props {
   to: string;
   basis: Basis;
   summary: AccountsSummary;
-  checks: { reviewWaiting: number; missingReceipts: number; unpaidInvoices: number; draftInvoices: number };
+  checks: { reviewWaiting: number; missingReceipts: number; unpaidInvoices: number; draftInvoices: number; unreconciled: number };
   rates: TaxYearRates;
   businessType: "sole_trader" | "limited_company" | null;
   booksLockedUntil: string | null;
@@ -124,6 +124,7 @@ export default function AccountsView(props: Props) {
     checks.reviewWaiting > 0 && { text: `${checks.reviewWaiting} scanned receipt${checks.reviewWaiting === 1 ? " is" : "s are"} waiting for review and not counted yet.`, href: "/expenses" },
     checks.missingReceipts > 0 && { text: `${checks.missingReceipts} expense${checks.missingReceipts === 1 ? " has" : "s have"} no receipt attached.`, href: "/expenses" },
     checks.unpaidInvoices > 0 && { text: `${checks.unpaidInvoices} invoice${checks.unpaidInvoices === 1 ? " is" : "s are"} unpaid${basis === "cash" ? " (not counted on the cash basis until paid)" : ""}.`, href: "/invoices" },
+    checks.unreconciled > 0 && { text: `${checks.unreconciled} bank transaction${checks.unreconciled === 1 ? " hasn't" : "s haven't"} been reconciled.`, href: "/accounts/reconcile" },
     checks.draftInvoices > 0 && { text: `${checks.draftInvoices} draft invoice${checks.draftInvoices === 1 ? "" : "s"} in this period ${checks.draftInvoices === 1 ? "isn't" : "aren't"} counted.`, href: "/invoices" },
     s.excluded.invoices + s.excluded.expenses + s.excluded.payments > 0 && {
       text: `Items in other currencies aren't converted and are left out (${s.excluded.invoices + s.excluded.payments} sales, ${s.excluded.expenses} expenses).`,

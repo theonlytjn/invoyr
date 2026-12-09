@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
     .select("id, date, description, merchant_name, amount, currency, transaction_category")
     .eq("org_id", org.id)
     .eq("connection_id", connectionId)
+    .eq("direction", "out")
     .is("expense_id", null)
     .order("date", { ascending: false });
 
