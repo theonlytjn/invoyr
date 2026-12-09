@@ -88,14 +88,24 @@ export interface QboExpenseRow {
 // Map expense category → QuickBooks account name
 export function categoryToQboAccount(category: string): string {
   const map: Record<string, string> = {
-    travel:       "Travel",
-    software:     "Computer and Internet Expenses",
-    office:       "Office Supplies & Materials",
-    meals:        "Meals and Entertainment",
-    marketing:    "Advertising/Promotional",
-    professional: "Professional Fees",
-    equipment:    "Equipment Rental",
-    other:        "Other Business Expenses",
+    cost_of_sales:  "Cost of Goods Sold",
+    subcontractors: "Subcontractors",
+    staff:          "Payroll Expenses",
+    travel:         "Travel",
+    premises:       "Rent or Lease",
+    insurance:      "Insurance",
+    repairs:        "Repairs and Maintenance",
+    office:         "Office Supplies & Materials",
+    software:       "Computer and Internet Expenses",
+    marketing:      "Advertising/Promotional",
+    meals:          "Meals and Entertainment",
+    loan_interest:  "Interest Paid",
+    bank_charges:   "Bank Charges",
+    bad_debts:      "Bad Debts",
+    professional:   "Legal and Professional Fees",
+    training:       "Training",
+    equipment:      "Equipment",
+    other:          "Other Business Expenses",
   };
   return map[category] ?? "Other Business Expenses";
 }

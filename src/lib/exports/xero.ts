@@ -90,22 +90,35 @@ export interface XeroExpenseRow {
   contactName: string;
   date: string;
   description: string;
+  /** Gross amount paid, including VAT. */
   amount: number;
+  /** VAT within `amount`. */
+  vatAmount?: number;
   currency: string;
   accountCode: string;
 }
 
-// Map expense category → Xero account code (UK standard chart of accounts)
+// Map expense category → Xero account code (Xero's default UK chart of accounts).
 export function categoryToXeroAccount(category: string): string {
   const map: Record<string, string> = {
-    travel:       "493", // Travel - national
-    software:     "404", // Computer expenses
-    office:       "400", // Advertising
-    meals:        "420", // Entertainment - meals
-    marketing:    "400", // Advertising
-    professional: "404", // Computer expenses (closest generic)
-    equipment:    "404", // Computer equipment
-    other:        "429", // General expenses
+    cost_of_sales:  "310", // Cost of Goods Sold
+    subcontractors: "310", // Cost of Goods Sold
+    staff:          "477", // Salaries
+    travel:         "493", // Travel - National
+    premises:       "469", // Rent
+    insurance:      "433", // Insurance
+    repairs:        "473", // Repairs and Maintenance
+    office:         "453", // Office Expenses
+    software:       "485", // Subscriptions
+    marketing:      "400", // Advertising
+    meals:          "420", // Entertainment
+    loan_interest:  "437", // Interest Expense
+    bank_charges:   "404", // Bank Fees
+    bad_debts:      "429", // General Expenses
+    professional:   "412", // Consulting & Accounting
+    training:       "429", // General Expenses
+    equipment:      "720", // Computer Equipment (fixed asset)
+    other:          "429", // General Expenses
   };
   return map[category] ?? "429";
 }
@@ -119,19 +132,26 @@ export function buildXeroExpensesCsv(rows: XeroExpenseRow[]): string {
     "*UnitAmount",
     "AccountCode",
     "*TaxType",
+    "TaxAmount",
     "Currency",
   ];
 
-  const dataRows = rows.map((r) => [
-    r.contactName,
-    r.date,
-    r.description,
-    "1",
-    r.amount.toFixed(2),
-    r.accountCode,
-    "NONE",
-    r.currency,
-  ]);
+  // Amounts are exported tax-exclusive (Xero's default import setting), with
+  // the VAT on its own so reclaimable input VAT lands in the VAT return.
+  const dataRows = rows.map((r) => {
+    const vat = r.vatAmount ?? 0;
+    return [
+      r.contactName,
+      r.date,
+      r.description,
+      "1",
+      (r.amount - vat).toFixed(2),
+      r.accountCode,
+      vat > 0 ? "INPUT2" : "NONE",
+      vat.toFixed(2),
+      r.currency,
+    ];
+  });
 
   return buildCsv(headers, dataRows);
 }

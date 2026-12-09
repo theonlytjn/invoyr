@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { EXPENSE_CATEGORIES } from "./expense-config";
+import { EXPENSE_CATEGORIES, PAYMENT_METHODS } from "./expense-config";
 import type { Expense, ExpenseCategory, Client } from "@/lib/supabase/types";
 import { XIcon, UploadIcon, TrashIcon } from "@/components/icons";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
@@ -31,7 +31,18 @@ export default function ExpenseModal({ orgId, orgCurrency, clients, expense, ope
   const [isBillable, setIsBillable] = useState(expense?.is_billable ?? false);
   const [notes, setNotes] = useState(expense?.notes ?? "");
   const [receiptUrl, setReceiptUrl] = useState(expense?.receipt_url ?? "");
+  const [receiptPath, setReceiptPath] = useState(expense?.receipt_path ?? "");
   const [receiptName, setReceiptName] = useState("");
+  const [supplier, setSupplier] = useState(expense?.supplier ?? "");
+  const [vatAmount, setVatAmount] = useState(expense?.vat_amount ? String(expense.vat_amount) : "");
+  const [paymentMethod, setPaymentMethod] = useState<string>(expense?.payment_method ?? "");
+  const isReview = expense?.status === "review";
+  const hasReceipt = Boolean(receiptPath || receiptUrl);
+  // A receipt that's been saved can be opened through the signed-link route;
+  // one just uploaded in this form hasn't been saved to the expense yet.
+  const savedReceipt = Boolean(
+    expense && ((receiptPath && receiptPath === expense.receipt_path) || (receiptUrl && receiptUrl === expense.receipt_url))
+  );
 
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -65,17 +76,21 @@ export default function ExpenseModal({ orgId, orgCurrency, clients, expense, ope
 
     if (uploadErr) { setError(uploadErr.message); return; }
 
-    const { data } = supabase.storage.from("receipts").getPublicUrl(path);
-    setReceiptUrl(data.publicUrl);
+    // The bucket is private: store the path, read it back through a signed link.
+    setReceiptPath(path);
+    setReceiptUrl("");
     setReceiptName(file.name);
     if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent, approve = false) {
     e.preventDefault();
     if (!title.trim()) { setError("Title is required."); return; }
     const amountNum = parseFloat(amount);
     if (isNaN(amountNum) || amountNum <= 0) { setError("Enter a valid amount."); return; }
+    const vatNum = vatAmount.trim() === "" ? 0 : parseFloat(vatAmount);
+    if (isNaN(vatNum) || vatNum < 0) { setError("Enter a valid VAT amount, or leave it blank."); return; }
+    if (vatNum > amountNum) { setError("VAT can't be more than the total."); return; }
 
     setSaving(true);
     setError(null);
@@ -90,6 +105,11 @@ export default function ExpenseModal({ orgId, orgCurrency, clients, expense, ope
       is_billable: isBillable,
       notes: notes.trim() || null,
       receipt_url: receiptUrl || null,
+      receipt_path: receiptPath || null,
+      supplier: supplier.trim() || null,
+      vat_amount: vatNum,
+      payment_method: paymentMethod || null,
+      ...(approve ? { status: "approved" as const } : {}),
     };
 
     const url = expense ? `/api/expenses/${expense.id}` : "/api/expenses";
@@ -120,7 +140,7 @@ export default function ExpenseModal({ orgId, orgCurrency, clients, expense, ope
       <div className="relative w-full sm:max-w-lg bg-white dark:bg-neutral-900 rounded-t-2xl sm:rounded-2xl shadow-xl max-h-[92dvh] overflow-y-auto">
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-100 dark:border-neutral-800 sticky top-0 bg-white dark:bg-neutral-900 z-10">
           <h2 className="text-base font-semibold text-neutral-950 dark:text-neutral-50">
-            {expense ? "Edit expense" : "New expense"}
+            {isReview ? "Check scanned receipt" : expense ? "Edit expense" : "New expense"}
           </h2>
           <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors">
             <XIcon size={18} />
@@ -141,6 +161,26 @@ export default function ExpenseModal({ orgId, orgCurrency, clients, expense, ope
             />
           </div>
 
+          {expense?.scan_notes && isReview && (
+            <p className="text-xs rounded-lg bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 px-3 py-2">
+              {expense.scan_notes}
+            </p>
+          )}
+
+          {/* Supplier */}
+          <div className="space-y-1.5">
+            <label htmlFor="exp-supplier" className="block text-sm font-medium text-neutral-900 dark:text-neutral-100">Supplier <span className="text-neutral-400 font-normal">(optional)</span></label>
+            <input
+              id="exp-supplier"
+              type="text"
+              placeholder="e.g. Adobe"
+              value={supplier}
+              onChange={(e) => setSupplier(e.target.value)}
+              maxLength={200}
+              className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 py-2.5 text-sm text-neutral-950 dark:text-neutral-50 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-950/20 dark:focus:ring-neutral-50/20"
+            />
+          </div>
+
           {/* Category */}
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-neutral-900 dark:text-neutral-100">Category</label>
@@ -149,6 +189,9 @@ export default function ExpenseModal({ orgId, orgCurrency, clients, expense, ope
               onChange={(v) => setCategory(v as ExpenseCategory)}
               options={EXPENSE_CATEGORIES.map((c) => ({ value: c.value, label: c.label }))}
             />
+            <p className="text-xs text-neutral-400">
+              {EXPENSE_CATEGORIES.find((c) => c.value === category)?.hint}
+            </p>
           </div>
 
           {/* Amount + Currency + Date */}
@@ -184,6 +227,34 @@ export default function ExpenseModal({ orgId, orgCurrency, clients, expense, ope
                 onChange={(e) => setDate(e.target.value)}
                 required
                 className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 py-2.5 text-sm text-neutral-950 dark:text-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-950/20 dark:focus:ring-neutral-50/20"
+              />
+            </div>
+          </div>
+
+          {/* VAT + payment method */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <label htmlFor="exp-vat" className="block text-sm font-medium text-neutral-900 dark:text-neutral-100">VAT included</label>
+              <input
+                id="exp-vat"
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                value={vatAmount}
+                onChange={(e) => setVatAmount(e.target.value)}
+                className="w-full rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 px-3 py-2.5 text-sm text-neutral-950 dark:text-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-950/20 dark:focus:ring-neutral-50/20"
+              />
+              <p className="text-xs text-neutral-400">The VAT within the amount above, from the receipt.</p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-neutral-900 dark:text-neutral-100">Paid by <span className="text-neutral-400 font-normal">(optional)</span></label>
+              <SearchableSelect
+                value={paymentMethod}
+                onChange={setPaymentMethod}
+                placeholder="Not set"
+                emptyOption="Not set"
+                options={PAYMENT_METHODS.map((m) => ({ value: m.value, label: m.label }))}
               />
             </div>
           </div>
@@ -234,19 +305,24 @@ export default function ExpenseModal({ orgId, orgCurrency, clients, expense, ope
           {/* Receipt */}
           <div className="space-y-1.5">
             <label className="block text-sm font-medium text-neutral-900 dark:text-neutral-100">Receipt <span className="text-neutral-400 font-normal">(optional)</span></label>
-            {receiptUrl ? (
+            {hasReceipt ? (
               <div className="flex items-center gap-3 p-3 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800">
-                <a
-                  href={receiptUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 text-sm text-blue-600 dark:text-blue-400 hover:underline truncate"
-                >
-                  {receiptName || "View receipt"}
-                </a>
+                {savedReceipt && expense ? (
+                  <a
+                    href={`/api/expenses/${expense.id}/receipt`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 text-sm text-blue-600 dark:text-blue-400 hover:underline truncate"
+                  >
+                    {receiptName || "View receipt"}
+                  </a>
+                ) : (
+                  <span className="flex-1 text-sm text-neutral-700 dark:text-neutral-300 truncate">{receiptName || "Receipt attached"}</span>
+                )}
                 <button
                   type="button"
-                  onClick={() => { setReceiptUrl(""); setReceiptName(""); }}
+                  aria-label="Remove receipt"
+                  onClick={() => { setReceiptUrl(""); setReceiptPath(""); setReceiptName(""); }}
                   className="text-neutral-400 hover:text-red-500 transition-colors"
                 >
                   <TrashIcon size={16} />
@@ -270,12 +346,24 @@ export default function ExpenseModal({ orgId, orgCurrency, clients, expense, ope
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
           <div className="flex gap-3 pt-2">
+            {isReview && (
+              <button
+                type="button"
+                onClick={(e) => handleSubmit(e, true)}
+                disabled={saving || uploading}
+                className="flex-1 rounded-lg bg-neutral-950 dark:bg-neutral-50 px-4 py-2.5 text-sm font-medium text-white dark:text-neutral-950 hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors disabled:opacity-50"
+              >
+                {saving ? "Saving…" : "Save & approve"}
+              </button>
+            )}
             <button
               type="submit"
               disabled={saving || uploading}
-              className="flex-1 rounded-lg bg-neutral-950 dark:bg-neutral-50 px-4 py-2.5 text-sm font-medium text-white dark:text-neutral-950 hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors disabled:opacity-50"
+              className={isReview
+                ? "px-4 py-2.5 rounded-lg border border-neutral-200 dark:border-neutral-700 text-sm font-medium text-neutral-700 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors disabled:opacity-50"
+                : "flex-1 rounded-lg bg-neutral-950 dark:bg-neutral-50 px-4 py-2.5 text-sm font-medium text-white dark:text-neutral-950 hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors disabled:opacity-50"}
             >
-              {saving ? "Saving…" : expense ? "Save changes" : "Add expense"}
+              {saving ? "Saving…" : isReview ? "Save" : expense ? "Save changes" : "Add expense"}
             </button>
             <button
               type="button"

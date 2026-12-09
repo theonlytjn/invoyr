@@ -42,6 +42,7 @@ const MATRIX: Group[] = [
     rows: [
       { label: "Client management", starter: true, business: true, pro: true },
       { label: "Expenses (manual entry)", starter: true, business: true, pro: true },
+      { label: "Receipt scanning (PDFs & photos)", starter: false, business: true, pro: true },
       { label: "Client statements", starter: false, business: true, pro: true },
       { label: "Open Banking — bank sync & import", starter: false, business: false, pro: true },
     ],
@@ -53,6 +54,9 @@ const MATRIX: Group[] = [
       { label: "Advanced reports & ageing", starter: false, business: true, pro: true },
       { label: "Accounting exports — QuickBooks & Xero", starter: false, business: true, pro: true },
       { label: "CSV export", starter: false, business: false, pro: true },
+      { label: "Accounts summary & tax estimate", starter: true, business: true, pro: true },
+      { label: "Year-end pack for your accountant", starter: true, business: true, pro: true },
+      { label: "Free accountant access", starter: true, business: true, pro: true },
     ],
   },
   {

@@ -1,20 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
+import { expenseUpdateSchema, receiptPathBelongsTo } from "@/lib/expenses/schema";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrg } from "@/lib/auth";
 import { partitionExpenses } from "@/lib/bulk-actions";
 
-const updateSchema = z.object({
-  title: z.string().trim().min(1).max(255).optional(),
-  category: z.enum(["travel","software","office","meals","marketing","professional","equipment","other"]).optional(),
-  amount: z.number().positive().optional(),
-  currency: z.string().length(3).optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  client_id: z.string().uuid().nullable().optional(),
-  receipt_url: z.string().url().nullable().optional(),
-  notes: z.string().trim().max(1000).nullable().optional(),
-  is_billable: z.boolean().optional(),
-});
 
 export async function PATCH(
   req: NextRequest,
@@ -23,9 +12,12 @@ export async function PATCH(
   const { id } = await params;
   const org = await requireOrg();
   const body = await req.json();
-  const parsed = updateSchema.safeParse(body);
+  const parsed = expenseUpdateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message }, { status: 400 });
+  }
+  if (!receiptPathBelongsTo(parsed.data.receipt_path, org.id)) {
+    return NextResponse.json({ error: "Invalid receipt" }, { status: 400 });
   }
 
   const supabase = await createClient();
@@ -37,7 +29,12 @@ export async function PATCH(
     .select("*, clients(id, name, company_name)")
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // 42501 = the period lock or a role guard refused the change; 23514 = a check
+  // constraint (e.g. approving with no amount). Both are the caller's to fix.
+  if (error) {
+    const status = error.code === "42501" || error.code === "23514" ? 409 : 500;
+    return NextResponse.json({ error: error.code === "23514" ? "Add the amount before approving." : error.message }, { status });
+  }
   if (!data) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ expense: data });
 }
@@ -77,7 +74,7 @@ export async function DELETE(
     .eq("id", id)
     .eq("org_id", org.id);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: error.message }, { status: error.code === "42501" ? 409 : 500 });
 
   const { data: { user } } = await supabase.auth.getUser();
 

@@ -10,6 +10,8 @@ import { EXPENSE_CATEGORIES } from "./expense-config";
 import { PlusIcon, PencilIcon, TrashIcon, AttachmentIcon } from "@/components/icons";
 import MetricCard from "@/components/dashboard/MetricCard";
 import BankImportModal from "./BankImportModal";
+import ScanReceiptsModal from "./ScanReceiptsModal";
+import ReviewQueue from "./ReviewQueue";
 import { BulkActionBar, BulkDeleteDialog, RowCheckbox } from "@/components/ui";
 import BulkEditExpensesModal from "./BulkEditExpensesModal";
 import { useRowSelection } from "@/hooks/useRowSelection";
@@ -62,10 +64,20 @@ interface Props {
   orgId: string;
   orgCurrency: string;
   canImportBank?: boolean;
+  /** Scanned receipts waiting for approval. */
+  initialReview?: ExpenseWithClient[];
+  canScan?: boolean;
 }
 
-export default function ExpensesList({ initialExpenses, clients, orgId, orgCurrency, canImportBank = false }: Props) {
+export default function ExpensesList({ initialExpenses, clients, orgId, orgCurrency, canImportBank = false, initialReview = [], canScan = false }: Props) {
   const [expenses, setExpenses] = useState<ExpenseWithClient[]>(initialExpenses);
+  const [review, setReview] = useState<ExpenseWithClient[]>(initialReview);
+
+  async function fetchReview() {
+    const res = await fetch("/api/expenses?status=review");
+    const body = await res.json().catch(() => null);
+    setReview(body?.expenses ?? []);
+  }
   const [period, setPeriod] = useState("this_month");
   const [category, setCategory] = useState("all");
   const [loading, setLoading] = useState(false);
@@ -112,6 +124,7 @@ export default function ExpensesList({ initialExpenses, clients, orgId, orgCurre
       ? { from: overrideFrom ?? customFrom, to: overrideTo ?? customTo }
       : periodToDates(newPeriod);
     const params = new URLSearchParams();
+    params.set("status", "approved");
     if (newCategory !== "all") params.set("category", newCategory);
     if (from) params.set("from", from);
     if (to)   params.set("to", `${to}T23:59:59`);
@@ -149,6 +162,16 @@ export default function ExpensesList({ initialExpenses, clients, orgId, orgCurre
   }
 
   function handleSave(saved: Expense) {
+    if (saved.status === "review") {
+      setReview((prev) => prev.map((e) => (e.id === saved.id ? { ...e, ...saved } : e)));
+      return;
+    }
+    if (review.some((e) => e.id === saved.id)) {
+      // Approved from the review list: it now belongs in the main list.
+      setReview((prev) => prev.filter((e) => e.id !== saved.id));
+      fetchExpenses();
+      return;
+    }
     setExpenses((prev) => {
       const idx = prev.findIndex((e) => e.id === saved.id);
       const withClient = { ...saved, clients: prev[idx]?.clients ?? null } as ExpenseWithClient;
@@ -223,6 +246,7 @@ export default function ExpensesList({ initialExpenses, clients, orgId, orgCurre
     <div className="space-y-5">
       {/* Header */}
       <div className="flex items-center justify-end gap-2">
+        {canScan && <ScanReceiptsModal onDone={fetchReview} />}
         {canImportBank && <BankImportModal onImported={() => fetchExpenses()} />}
         <button
           onClick={() => { setEditing(null); setModalOpen(true); }}
@@ -231,6 +255,13 @@ export default function ExpensesList({ initialExpenses, clients, orgId, orgCurre
           <PlusIcon size={16} /> New expense
         </button>
       </div>
+
+      <ReviewQueue
+        items={review}
+        onEdit={(e) => { setEditing(e); setModalOpen(true); }}
+        onChanged={() => { fetchReview(); fetchExpenses(); }}
+        onToast={showToast}
+      />
 
       {/* Summary cards */}
       {(() => {
@@ -459,8 +490,11 @@ export default function ExpensesList({ initialExpenses, clients, orgId, orgCurre
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-neutral-900 dark:text-neutral-100 truncate max-w-[200px]">{expense.title}</span>
-                          {expense.receipt_url && (
-                            <a href={expense.receipt_url} target="_blank" rel="noopener noreferrer" className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 shrink-0">
+                          {expense.supplier && (
+                            <span className="text-xs text-neutral-400 truncate max-w-[120px] hidden md:inline">{expense.supplier}</span>
+                          )}
+                          {(expense.receipt_path || expense.receipt_url) && (
+                            <a href={`/api/expenses/${expense.id}/receipt`} aria-label="View receipt" target="_blank" rel="noopener noreferrer" className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 shrink-0">
                               <AttachmentIcon size={14} />
                             </a>
                           )}
@@ -484,6 +518,11 @@ export default function ExpensesList({ initialExpenses, clients, orgId, orgCurre
                       </td>
                       <td className="px-4 py-3 text-right font-semibold text-neutral-950 dark:text-neutral-50 whitespace-nowrap">
                         {formatCurrency(expense.amount, expense.currency)}
+                        {Number(expense.vat_amount) > 0 && (
+                          <span className="block text-xs font-normal text-neutral-400">
+                            inc. VAT {formatCurrency(expense.vat_amount, expense.currency)}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1 justify-end">

@@ -1505,3 +1505,199 @@ do $$ begin
       for each row execute function public.touch_updated_at();
   end if;
 end $$;
+
+-- ----------------------------------------------------------------
+-- 25. ACCOUNTS TOOLKIT (Dec 2026) — receipt scanning, VAT on expenses,
+--     HMRC-aligned categories, accountant role, reconciliation, period lock.
+--     Applied as migrations accounts_toolkit_additive + accounts_toolkit_constraints.
+-- ----------------------------------------------------------------
+alter table public.expenses add column if not exists vat_amount numeric(12,2) not null default 0 check (vat_amount >= 0);
+alter table public.expenses add column if not exists supplier text check (length(supplier) <= 200);
+alter table public.expenses add column if not exists payment_method text check (payment_method in ('card','bank_transfer','direct_debit','cash','other'));
+alter table public.expenses add column if not exists status text not null default 'approved' check (status in ('review','approved'));
+alter table public.expenses add column if not exists source text not null default 'manual' check (source in ('manual','scan','bank'));
+alter table public.expenses add column if not exists receipt_path text;
+alter table public.expenses add column if not exists scan_notes text;
+create index if not exists expenses_status_idx on public.expenses(org_id, status);
+
+alter table public.expenses drop constraint if exists expenses_category_check;
+alter table public.expenses add constraint expenses_category_check check (category in (
+  'cost_of_sales','subcontractors','staff','travel','premises','insurance','repairs',
+  'office','software','marketing','meals','loan_interest','bank_charges','bad_debts',
+  'professional','training','equipment','other'));
+alter table public.expenses drop constraint if exists expenses_amount_check;
+alter table public.expenses add constraint expenses_amount_check check (amount > 0 or (status = 'review' and amount >= 0));
+alter table public.org_invites drop constraint if exists org_invites_role_check;
+alter table public.org_invites add constraint org_invites_role_check check (role in ('admin','member','finance','accountant'));
+
+alter table public.organisations add column if not exists business_type text check (business_type in ('sole_trader','limited_company'));
+alter table public.organisations add column if not exists books_locked_until date;
+
+alter table public.bank_transactions add column if not exists invoice_id uuid references public.invoices(id) on delete set null;
+alter table public.bank_transactions add column if not exists reconciled_at timestamptz;
+alter table public.bank_transactions add column if not exists ignored boolean not null default false;
+create index if not exists bank_transactions_invoice_idx on public.bank_transactions(invoice_id);
+
+update storage.buckets
+   set public = false,
+       file_size_limit = 10485760,
+       allowed_mime_types = array['application/pdf','image/jpeg','image/png','image/webp','image/heic']
+ where id = 'receipts';
+
+create or replace function public.is_org_accountant(p_org uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.org_members where org_id = p_org and user_id = auth.uid() and role = 'accountant');
+$$;
+revoke execute on function public.is_org_accountant(uuid) from public, anon;
+
+-- Accountants read everything, edit expenses/reconciliation and record
+-- payments, but never create, change, send or void sales documents.
+create or replace function public.guard_accountant_writes()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_org uuid;
+  v_allowed text[] := coalesce(TG_ARGV::text[], '{}');
+begin
+  if auth.uid() is null then return coalesce(new, old); end if;
+  if TG_OP = 'DELETE' then v_org := old.org_id; else v_org := new.org_id; end if;
+  if not public.is_org_accountant(v_org) then return coalesce(new, old); end if;
+  if TG_OP = 'UPDATE' and array_length(v_allowed, 1) > 0
+     and (to_jsonb(new) - v_allowed) = (to_jsonb(old) - v_allowed) then
+    return new;
+  end if;
+  raise exception 'Accountant access can''t change %', TG_TABLE_NAME using errcode = '42501';
+end;
+$$;
+
+create or replace function public.guard_accountant_child_writes()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_parent_table text := TG_ARGV[0];
+  v_fk text := TG_ARGV[1];
+  v_parent_id uuid;
+  v_org uuid;
+begin
+  if auth.uid() is null then return coalesce(new, old); end if;
+  if TG_OP = 'DELETE' then v_parent_id := (to_jsonb(old) ->> v_fk)::uuid;
+  else v_parent_id := (to_jsonb(new) ->> v_fk)::uuid; end if;
+  execute format('select org_id from public.%I where id = $1', v_parent_table) into v_org using v_parent_id;
+  if v_org is not null and public.is_org_accountant(v_org) then
+    raise exception 'Accountant access can''t change %', TG_TABLE_NAME using errcode = '42501';
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'trg_accountant_guard_invoices') then
+    create trigger trg_accountant_guard_invoices before insert or update or delete on public.invoices
+      for each row execute function public.guard_accountant_writes('amount_paid','status','paid_at','credit_applied','updated_at');
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_accountant_guard_clients') then
+    create trigger trg_accountant_guard_clients before insert or update or delete on public.clients
+      for each row execute function public.guard_accountant_writes();
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_accountant_guard_estimates') then
+    create trigger trg_accountant_guard_estimates before insert or update or delete on public.estimates
+      for each row execute function public.guard_accountant_writes();
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_accountant_guard_recurring') then
+    create trigger trg_accountant_guard_recurring before insert or update or delete on public.recurring_invoices
+      for each row execute function public.guard_accountant_writes();
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_accountant_guard_credit_notes') then
+    create trigger trg_accountant_guard_credit_notes before insert or update or delete on public.credit_notes
+      for each row execute function public.guard_accountant_writes();
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_accountant_guard_invoice_items') then
+    create trigger trg_accountant_guard_invoice_items before insert or update or delete on public.invoice_items
+      for each row execute function public.guard_accountant_child_writes('invoices','invoice_id');
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_accountant_guard_estimate_items') then
+    create trigger trg_accountant_guard_estimate_items before insert or update or delete on public.estimate_items
+      for each row execute function public.guard_accountant_child_writes('estimates','estimate_id');
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_accountant_guard_recurring_items') then
+    create trigger trg_accountant_guard_recurring_items before insert or update or delete on public.recurring_invoice_items
+      for each row execute function public.guard_accountant_child_writes('recurring_invoices','recurring_invoice_id');
+  end if;
+end $$;
+
+-- Period lock: nothing dated on/before books_locked_until can be added,
+-- changed or removed. Payments can still be recorded against a locked invoice.
+create or replace function public.org_books_locked_until(p_org uuid)
+returns date language sql stable security definer set search_path = public as $$
+  select books_locked_until from public.organisations where id = p_org;
+$$;
+revoke execute on function public.org_books_locked_until(uuid) from public, anon;
+
+create or replace function public.guard_locked_expenses()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_lock date;
+begin
+  if auth.uid() is null then return coalesce(new, old); end if;
+  v_lock := public.org_books_locked_until(coalesce(new.org_id, old.org_id));
+  if v_lock is null then return coalesce(new, old); end if;
+  if (TG_OP in ('UPDATE','DELETE') and old.date <= v_lock)
+     or (TG_OP in ('INSERT','UPDATE') and new.date <= v_lock) then
+    raise exception 'The books are closed up to %. Reopen the period to change this expense.', to_char(v_lock, 'DD Mon YYYY') using errcode = '42501';
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+
+create or replace function public.guard_locked_invoices()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  v_lock date;
+  v_keys text[] := array['issue_date','subtotal','vat_amount','total','discount','currency','client_id','invoice_number'];
+begin
+  if auth.uid() is null then return coalesce(new, old); end if;
+  v_lock := public.org_books_locked_until(coalesce(new.org_id, old.org_id));
+  if v_lock is null then return coalesce(new, old); end if;
+  if TG_OP = 'INSERT' and new.issue_date <= v_lock then
+    raise exception 'The books are closed up to %. Choose a later issue date.', to_char(v_lock, 'DD Mon YYYY') using errcode = '42501';
+  end if;
+  if TG_OP = 'DELETE' and old.issue_date <= v_lock then
+    raise exception 'The books are closed up to %. This invoice can''t be deleted.', to_char(v_lock, 'DD Mon YYYY') using errcode = '42501';
+  end if;
+  if TG_OP = 'UPDATE' and (old.issue_date <= v_lock or new.issue_date <= v_lock) then
+    if (select jsonb_object_agg(k, to_jsonb(new) -> k) from unnest(v_keys) k)
+       is distinct from (select jsonb_object_agg(k, to_jsonb(old) -> k) from unnest(v_keys) k)
+       or (new.status = 'void' and old.status <> 'void') then
+      raise exception 'The books are closed up to %. This invoice''s figures can''t change.', to_char(v_lock, 'DD Mon YYYY') using errcode = '42501';
+    end if;
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+
+create or replace function public.guard_locked_invoice_items()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_lock date; v_org uuid; v_issue date;
+begin
+  if auth.uid() is null then return coalesce(new, old); end if;
+  select org_id, issue_date into v_org, v_issue from public.invoices where id = coalesce(new.invoice_id, old.invoice_id);
+  if v_org is null then return coalesce(new, old); end if;
+  v_lock := public.org_books_locked_until(v_org);
+  if v_lock is not null and v_issue <= v_lock then
+    raise exception 'The books are closed up to %. This invoice''s lines can''t change.', to_char(v_lock, 'DD Mon YYYY') using errcode = '42501';
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'trg_lock_expenses') then
+    create trigger trg_lock_expenses before insert or update or delete on public.expenses
+      for each row execute function public.guard_locked_expenses();
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_lock_invoices') then
+    create trigger trg_lock_invoices before insert or update or delete on public.invoices
+      for each row execute function public.guard_locked_invoices();
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_lock_invoice_items') then
+    create trigger trg_lock_invoice_items before insert or update or delete on public.invoice_items
+      for each row execute function public.guard_locked_invoice_items();
+  end if;
+end $$;

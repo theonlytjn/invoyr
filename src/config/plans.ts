@@ -31,7 +31,8 @@ export type Feature =
   | "bulk_invoice_actions"
   | "client_statements"
   | "accounting_export"
-  | "paypal_payments";
+  | "paypal_payments"
+  | "receipt_scanning";
 
 export interface Plan {
   id: PlanId;
@@ -63,6 +64,8 @@ export const PLANS: Plan[] = [
       "PDF generation & email",
       "Expenses (manual entry)",
       "Multi-currency & VAT",
+      "Accounts summary & year-end pack",
+      "Free accountant access",
       "“Powered by Invoyr” shown on invoices",
     ],
   },
@@ -83,6 +86,7 @@ export const PLANS: Plan[] = [
       "Accounting exports (QuickBooks & Xero)",
       "Bulk send, void, reminders & PDF export",
       "Client statements",
+      "Receipt scanning (PDFs & photos)",
     ],
   },
   {
@@ -122,6 +126,7 @@ const PLAN_FEATURES: Record<PlanId, Set<Feature>> = {
     "bulk_invoice_actions",
     "client_statements",
     "accounting_export",
+    "receipt_scanning",
   ]),
   pro: new Set([
     "custom_branding",
@@ -134,6 +139,7 @@ const PLAN_FEATURES: Record<PlanId, Set<Feature>> = {
     "bulk_invoice_actions",
     "client_statements",
     "accounting_export",
+    "receipt_scanning",
     "csv_export",
     "reminder_automation",
     "custom_email_domain",
@@ -166,6 +172,7 @@ export const FEATURE_UPGRADE_TARGET: Record<Feature, PlanId> = {
   white_label: "business",
   api_access: "pro",
   open_banking: "pro",
+  receipt_scanning: "business",
 };
 
 export const FEATURE_LABELS: Record<Feature, string> = {
@@ -185,6 +192,7 @@ export const FEATURE_LABELS: Record<Feature, string> = {
   api_access: "API access & webhooks",
   open_banking: "Open Banking (bank sync)",
   paypal_payments: "PayPal payments",
+  receipt_scanning: "Receipt scanning",
 };
 
 export function canAccess(plan: string | null | undefined, feature: Feature): boolean {

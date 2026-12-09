@@ -84,6 +84,9 @@ export interface Organisation {
   default_notes: string | null;
   company_registration_number: string | null;
   vat_registered: boolean;
+  business_type: "sole_trader" | "limited_company" | null;
+  /** Books closed up to and including this date (period lock). */
+  books_locked_until: string | null;
   default_vat_rate: number;
   currency: string;
   default_template: string;
@@ -351,7 +354,14 @@ export interface MarketingContact {
   updated_at: string;
 }
 
-export type ExpenseCategory = "travel" | "software" | "office" | "meals" | "marketing" | "professional" | "equipment" | "other";
+export type ExpenseCategory =
+  | "cost_of_sales" | "subcontractors" | "staff" | "travel" | "premises" | "insurance" | "repairs"
+  | "office" | "software" | "marketing" | "meals" | "loan_interest" | "bank_charges" | "bad_debts"
+  | "professional" | "training" | "equipment" | "other";
+
+export type ExpenseStatus = "review" | "approved";
+export type ExpenseSource = "manual" | "scan" | "bank";
+export type ExpensePaymentMethod = "card" | "bank_transfer" | "direct_debit" | "cash" | "other";
 
 export interface Expense {
   id: string;
@@ -367,6 +377,16 @@ export interface Expense {
   is_billable: boolean;
   invoice_id: string | null;
   invoiced_at: string | null;
+  /** VAT included in `amount` (amount is the gross total paid). */
+  vat_amount: number;
+  supplier: string | null;
+  payment_method: ExpensePaymentMethod | null;
+  /** "review" = created from a scanned receipt and not yet checked. */
+  status: ExpenseStatus;
+  source: ExpenseSource;
+  /** Path in the private `receipts` bucket; read via /api/expenses/[id]/receipt. */
+  receipt_path: string | null;
+  scan_notes: string | null;
   created_at: string;
   updated_at: string;
 }

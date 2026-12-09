@@ -4,18 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { requireOrg } from "@/lib/auth";
 import { bulkIdsSchema } from "@/lib/bulk-request";
 import { buildExpenseEditPatch, partitionExpenseEdit, summarise } from "@/lib/bulk-actions";
-import { EXPENSE_CATEGORIES } from "@/components/expenses/expense-config";
-import type { ExpenseCategory } from "@/lib/supabase/types";
+import { EXPENSE_CATEGORY_VALUES } from "@/config/expense-categories";
 
 // Derived, not retyped. The categories are already defined three times — the DB
 // check constraint, the `ExpenseCategory` union and `EXPENSE_CATEGORIES` — and a
 // fourth hand-written copy here is the one that would silently start rejecting a
 // category the picker offers the moment someone adds one. The cast to a non-empty
 // tuple is what `z.enum` needs; the array is never empty.
-const CATEGORY_VALUES = EXPENSE_CATEGORIES.map((c) => c.value) as [
-  ExpenseCategory,
-  ...ExpenseCategory[],
-];
+const CATEGORY_VALUES = EXPENSE_CATEGORY_VALUES;
 
 const schema = z
   .object({

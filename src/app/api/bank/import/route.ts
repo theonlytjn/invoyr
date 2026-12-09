@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { EXPENSE_CATEGORY_VALUES } from "@/config/expense-categories";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrg } from "@/lib/auth";
 import { getOrgPlan } from "@/lib/billing";
@@ -9,7 +10,7 @@ const schema = z.object({
   transactions: z.array(
     z.object({
       id: z.string().uuid(),
-      category: z.enum(["travel", "software", "office", "meals", "marketing", "professional", "equipment", "other"]),
+      category: z.enum(EXPENSE_CATEGORY_VALUES),
       notes: z.string().max(500).optional(),
     }),
   ).min(1, "Select at least one transaction"),
@@ -61,6 +62,8 @@ export async function POST(req: NextRequest) {
         date: txn.date,
         notes: overrides.notes ?? txn.description,
         is_billable: false,
+        source: "bank",
+        supplier: txn.merchant_name ?? null,
       })
       .select("id")
       .single();

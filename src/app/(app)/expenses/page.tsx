@@ -16,16 +16,18 @@ export default async function ExpensesPage() {
 
   const plan = await getOrgPlan(org.id);
   const canImportBank = canAccess(plan, "open_banking") && (await isOpenBankingAvailable());
+  const canScan = canAccess(plan, "receipt_scanning");
 
   const now = new Date();
   const from = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
   const to = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10);
 
-  const [{ data: expenses }, { data: clients }] = await Promise.all([
+  const [{ data: expenses }, { data: clients }, { data: review }] = await Promise.all([
     supabase
       .from("expenses")
       .select("*, clients(id, name, company_name)")
       .eq("org_id", org.id)
+      .eq("status", "approved")
       .gte("date", from)
       .lte("date", to)
       .order("date", { ascending: false }),
@@ -35,6 +37,12 @@ export default async function ExpensesPage() {
       .eq("org_id", org.id)
       .eq("archived", false)
       .order("name"),
+    supabase
+      .from("expenses")
+      .select("*, clients(id, name, company_name)")
+      .eq("org_id", org.id)
+      .eq("status", "review")
+      .order("created_at", { ascending: false }),
   ]);
 
   return (
@@ -47,6 +55,8 @@ export default async function ExpensesPage() {
           orgId={org.id}
           orgCurrency={org.currency ?? "GBP"}
           canImportBank={canImportBank}
+          canScan={canScan}
+          initialReview={(review ?? []) as ExpenseWithClient[]}
         />
       </div>
     </div>

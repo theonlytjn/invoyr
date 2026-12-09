@@ -47,8 +47,9 @@ export async function GET(req: NextRequest) {
   if (type === "expenses") {
     let q = supabase
       .from("expenses")
-      .select("title, category, amount, currency, date")
+      .select("title, supplier, category, amount, vat_amount, currency, date")
       .eq("org_id", org.id)
+      .eq("status", "approved")
       .order("date", { ascending: false });
 
     if (from) q = q.gte("date", from);
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
 
     const rows = (expenses ?? []).map((e) => ({
       txnDate: e.date,
-      vendor: e.title,
+      vendor: e.supplier || e.title,
       description: e.title,
       category: categoryToQboAccount(e.category),
       amount: Number(e.amount),

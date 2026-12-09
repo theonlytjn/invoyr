@@ -46,8 +46,9 @@ export async function GET(req: NextRequest) {
   if (type === "expenses") {
     let q = supabase
       .from("expenses")
-      .select("title, category, amount, currency, date")
+      .select("title, supplier, category, amount, vat_amount, currency, date")
       .eq("org_id", org.id)
+      .eq("status", "approved")
       .order("date", { ascending: false });
 
     if (from) q = q.gte("date", from);
@@ -56,10 +57,11 @@ export async function GET(req: NextRequest) {
     const { data: expenses } = await q;
 
     const rows = (expenses ?? []).map((e) => ({
-      contactName: e.title,
+      contactName: e.supplier || e.title,
       date: e.date,
       description: e.title,
       amount: Number(e.amount),
+      vatAmount: Number(e.vat_amount ?? 0),
       currency: e.currency,
       accountCode: categoryToXeroAccount(e.category),
     }));
