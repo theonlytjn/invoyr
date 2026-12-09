@@ -17,6 +17,7 @@ import {
   LockIcon,
   ExpenseIcon,
   RecurringIcon,
+  AccountsIcon,
 } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useSignOut } from "@/hooks/useSignOut";
@@ -32,6 +33,7 @@ const NAV_ITEMS: { href: string; label: string; icon: React.ComponentType<{ size
   { href: "/clients", label: "Clients", icon: UsersIcon },
   { href: "/payments", label: "Payments", icon: CreditCardIcon },
   { href: "/expenses", label: "Expenses", icon: ExpenseIcon },
+  { href: "/accounts", label: "Accounts", icon: AccountsIcon },
   { href: "/reports", label: "Reports", icon: AnalyticsIcon, requires: "advanced_reports" },
   { href: "/settings", label: "Settings", icon: SettingsIcon },
 ];

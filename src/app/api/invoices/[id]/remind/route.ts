@@ -5,11 +5,14 @@ import { sendTransactionalEmail } from "@/lib/resend/send-transactional-email";
 import { OverdueReminderEmail } from "@/emails/transactional/OverdueReminderEmail";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { outstandingBalance } from "@/lib/bulk-actions";
+import { denyAccountant } from "@/lib/accountant";
 
 export async function POST(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const blockedForAccountant = await denyAccountant();
+  if (blockedForAccountant) return blockedForAccountant;
   const { id } = await params;
   const supabase = await createClient();
 

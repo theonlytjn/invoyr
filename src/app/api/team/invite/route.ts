@@ -10,28 +10,36 @@ import { createElement } from "react";
 
 const schema = z.object({
   email: z.string().email(),
-  role: z.enum(["admin", "member"]).default("member"),
+  role: z.enum(["admin", "finance", "member", "accountant"]).default("member"),
 });
 
 export async function POST(req: Request) {
   const org = await requireOrg();
   const plan = await getOrgPlan(org.id);
-  if (!canAccess(plan, "team_members")) {
-    return NextResponse.json({ error: "Team members require the Business plan or above." }, { status: 403 });
-  }
-
   const user = await requireUser();
   const supabase = await createClient();
 
-  // Enforce member cap
-  const cap = TEAM_MEMBER_CAP[(plan as PlanId) ?? "starter"];
-  if (cap !== Infinity) {
-    const { count } = await supabase
-      .from("org_members")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", org.id);
-    if ((count ?? 0) >= cap) {
-      return NextResponse.json({ error: `Your ${plan} plan is limited to ${cap} team members. Upgrade to Pro for unlimited seats.` }, { status: 403 });
+  // Read the body first: an accountant invite is free on every plan and
+  // doesn't take a seat, so the plan gate and seat cap depend on the role.
+  const parsedEarly = schema.safeParse(await req.clone().json().catch(() => null));
+  const isAccountantInvite = parsedEarly.success && parsedEarly.data.role === "accountant";
+
+  if (!isAccountantInvite) {
+    if (!canAccess(plan, "team_members")) {
+      return NextResponse.json({ error: "Team members require the Business plan or above. You can still invite your accountant." }, { status: 403 });
+    }
+
+    // Enforce member cap (accountants don't count)
+    const cap = TEAM_MEMBER_CAP[(plan as PlanId) ?? "starter"];
+    if (cap !== Infinity) {
+      const { count } = await supabase
+        .from("org_members")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", org.id)
+        .neq("role", "accountant");
+      if ((count ?? 0) >= cap) {
+        return NextResponse.json({ error: `Your ${plan} plan is limited to ${cap} team members. Upgrade to Pro for unlimited seats.` }, { status: 403 });
+      }
     }
   }
 

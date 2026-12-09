@@ -3,11 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { requireOrgPermission } from "@/lib/permissions";
 import { dispatchWebhook } from "@/lib/webhooks/dispatch";
 import { isVoidable } from "@/lib/bulk-actions";
+import { denyAccountant } from "@/lib/accountant";
 
 export async function POST(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const blockedForAccountant = await denyAccountant();
+  if (blockedForAccountant) return blockedForAccountant;
   const { id } = await params;
   const supabase = await createClient();
 

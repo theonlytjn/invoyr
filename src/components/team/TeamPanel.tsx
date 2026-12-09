@@ -13,6 +13,7 @@ const ROLE_LABELS: Record<string, string> = {
   admin: "Admin",
   finance: "Finance",
   member: "Member",
+  accountant: "Accountant",
 };
 
 interface Props {
@@ -21,14 +22,19 @@ interface Props {
   currentUserId: string;
   currentUserRole: string;
   memberCap?: number;
+  /** Plan has no team seats: only an accountant can be invited (always free). */
+  accountantOnly?: boolean;
 }
 
-export default function TeamPanel({ members, invites, currentUserId, currentUserRole, memberCap = Infinity }: Props) {
+export default function TeamPanel({ members, invites, currentUserId, currentUserRole, memberCap = Infinity, accountantOnly = false }: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState("member");
+  const [inviteRole, setInviteRole] = useState(accountantOnly ? "accountant" : "member");
+  // Accountants are free and don't take a seat.
+  const seatsUsed = members.filter((m) => m.role !== "accountant").length;
+  const seatsFull = seatsUsed >= memberCap && inviteRole !== "accountant";
   const [inviteSent, setInviteSent] = useState(false);
 
   const isOwnerOrAdmin = ["owner", "admin"].includes(currentUserRole);
@@ -132,6 +138,7 @@ export default function TeamPanel({ members, invites, currentUserId, currentUser
                           <SelectItem value="admin">Admin</SelectItem>
                           <SelectItem value="finance">Finance</SelectItem>
                           <SelectItem value="member">Member</SelectItem>
+                          <SelectItem value="accountant">Accountant</SelectItem>
                         </SelectContent>
                       </Select>
                     ) : (
@@ -207,17 +214,26 @@ export default function TeamPanel({ members, invites, currentUserId, currentUser
       {isOwnerOrAdmin && (
         <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6 space-y-4">
           <div className="flex items-center justify-between gap-4">
-            <h2 className="font-semibold text-neutral-950 dark:text-neutral-50">Invite a team member</h2>
-            {memberCap !== Infinity && (
-              <span className="text-sm text-neutral-500">{members.length} / {memberCap} seats used</span>
+            <h2 className="font-semibold text-neutral-950 dark:text-neutral-50">
+              {accountantOnly ? "Invite your accountant" : "Invite a team member"}
+            </h2>
+            {memberCap !== Infinity && !accountantOnly && (
+              <span className="text-sm text-neutral-500">{seatsUsed} / {memberCap} seats used</span>
             )}
           </div>
-          {members.length >= memberCap && (
+          {accountantOnly && (
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">
+              Give your accountant or bookkeeper their own login — free, on every plan. They can see your invoices,
+              sort expenses and download your year-end pack, but can&apos;t send anything to your clients.{" "}
+              <a href="/settings/billing" className="underline">Upgrade to Business</a> to add other team members.
+            </p>
+          )}
+          {!accountantOnly && seatsUsed >= memberCap && (
             <div className="rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 px-4 py-3 text-sm text-amber-800 dark:text-amber-400">
-              You&apos;ve reached your {memberCap}-seat limit. <a href="/settings/billing" className="underline font-medium">Upgrade to Pro</a> for unlimited members.
+              You&apos;ve reached your {memberCap}-seat limit. <a href="/settings/billing" className="underline font-medium">Upgrade to Pro</a> for unlimited members. You can still invite your accountant — they don&apos;t take a seat.
             </div>
           )}
-          <form onSubmit={handleInvite} className="flex gap-3 items-end">
+          <form onSubmit={handleInvite} className="flex flex-col sm:flex-row gap-3 sm:items-end">
             <div className="space-y-1.5 flex-1">
               <Label>Email address</Label>
               <Input
@@ -228,18 +244,21 @@ export default function TeamPanel({ members, invites, currentUserId, currentUser
                 required
               />
             </div>
-            <div className="space-y-1.5 w-36">
-              <Label>Role</Label>
-              <Select value={inviteRole} onValueChange={setInviteRole}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="admin">Admin</SelectItem>
-                  <SelectItem value="finance">Finance</SelectItem>
-                  <SelectItem value="member">Member</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <Button type="submit" disabled={isPending || !inviteEmail || members.length >= memberCap}>
+            {!accountantOnly && (
+              <div className="space-y-1.5 sm:w-36">
+                <Label>Role</Label>
+                <Select value={inviteRole} onValueChange={setInviteRole}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="admin">Admin</SelectItem>
+                    <SelectItem value="finance">Finance</SelectItem>
+                    <SelectItem value="member">Member</SelectItem>
+                    <SelectItem value="accountant">Accountant</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <Button type="submit" disabled={isPending || !inviteEmail || seatsFull}>
               {isPending ? "Sending…" : "Send invite"}
             </Button>
           </form>
@@ -248,7 +267,9 @@ export default function TeamPanel({ members, invites, currentUserId, currentUser
           <p className="text-xs text-neutral-400">
             <span className="font-medium">Admin:</span> full access except billing.{" "}
             <span className="font-medium">Finance:</span> view and export invoices, record payments.{" "}
-            <span className="font-medium">Member:</span> create and view invoices only.
+            <span className="font-medium">Member:</span> create and view invoices only.{" "}
+            <span className="font-medium">Accountant:</span> free and doesn&apos;t use a seat — sees everything, sorts
+            expenses, records payments, exports and closes periods; can&apos;t create or send invoices.
           </p>
         </div>
       )}

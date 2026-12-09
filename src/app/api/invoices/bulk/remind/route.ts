@@ -9,6 +9,7 @@ import { OverdueReminderEmail } from "@/emails/transactional/OverdueReminderEmai
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { orgHasFeature } from "@/lib/billing";
 import { outstandingBalance, partitionRemind, summarise, type RemindRow, type SkipReason } from "@/lib/bulk-actions";
+import { denyAccountant } from "@/lib/accountant";
 
 const schema = z.object({
   ids: bulkIdsSchema(),
@@ -16,6 +17,8 @@ const schema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const blockedForAccountant = await denyAccountant();
+  if (blockedForAccountant) return blockedForAccountant;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

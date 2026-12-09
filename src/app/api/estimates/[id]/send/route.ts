@@ -5,10 +5,13 @@ import { sendTransactionalEmail } from "@/lib/resend/send-transactional-email";
 import { EstimateSentEmail } from "@/emails/transactional/EstimateSentEmail";
 import { computeTotals } from "@/lib/invoice-totals";
 import { formatCurrency, formatDate } from "@/lib/utils";
+import { denyAccountant } from "@/lib/accountant";
 
 interface Params { params: Promise<{ id: string }> }
 
 export async function POST(_req: NextRequest, { params }: Params) {
+  const blockedForAccountant = await denyAccountant();
+  if (blockedForAccountant) return blockedForAccountant;
   const { id } = await params;
   const supabase = await createClient();
 

@@ -5,11 +5,14 @@ import { createClient } from "@/lib/supabase/server";
 import { requireOrg } from "@/lib/auth";
 import { orgHasFeature } from "@/lib/billing";
 import { isVoidable } from "@/lib/bulk-actions";
+import { denyAccountant } from "@/lib/accountant";
 
 const schema = z.object({ ids: bulkIdsSchema() });
 
 
 export async function POST(req: NextRequest) {
+  const blockedForAccountant = await denyAccountant();
+  if (blockedForAccountant) return blockedForAccountant;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

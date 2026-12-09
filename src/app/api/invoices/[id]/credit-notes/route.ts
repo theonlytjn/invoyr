@@ -7,6 +7,7 @@ import { CreditNoteEmail } from "@/emails/transactional/CreditNoteEmail";
 import { formatCurrency } from "@/lib/utils";
 import { createCreditNote } from "@/lib/credit-notes";
 import { outstandingBalance } from "@/lib/bulk-actions";
+import { denyAccountant } from "@/lib/accountant";
 
 const schema = z.object({
   amount: z.number().positive(),
@@ -37,6 +38,8 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const blockedForAccountant = await denyAccountant();
+  if (blockedForAccountant) return blockedForAccountant;
   const { id } = await params;
   const supabase = await createClient();
 

@@ -124,3 +124,11 @@ export function AttachmentIcon({ size = 20, className }: IconProps) {
 export function FilterIcon({ size = 20, className }: IconProps) {
   return <Hi name="filter" size={size} className={className} />;
 }
+
+export function AccountsIcon({ size = 20, className }: IconProps) {
+  return <Hi name="calculator-01" size={size} className={className} />;
+}
+
+export function BankIcon({ size = 20, className }: IconProps) {
+  return <Hi name="bank" size={size} className={className} />;
+}

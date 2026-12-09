@@ -3,7 +3,7 @@ export type EstimateStatus = "draft" | "sent" | "approved" | "rejected" | "conve
 export type InvoiceTemplate = "tjn_classic" | "clean_minimal" | "bold_split" | "modern_studio";
 export type PaymentMethod = "stripe" | "paypal" | "bank_transfer" | "cash" | "cheque" | "other";
 export type SubscriptionStatus = "trialing" | "active" | "past_due" | "canceled" | "incomplete";
-export type OrgRole = "owner" | "admin" | "member";
+export type OrgRole = "owner" | "admin" | "finance" | "member" | "accountant";
 
 export interface Profile {
   id: string;
@@ -264,7 +264,7 @@ export interface OrgInvite {
   id: string;
   org_id: string;
   email: string;
-  role: "admin" | "member";
+  role: "admin" | "finance" | "member" | "accountant";
   token: string;
   invited_by: string | null;
   accepted_at: string | null;

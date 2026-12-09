@@ -11,6 +11,7 @@ import { ClientStatementEmail } from "@/emails/transactional/ClientStatementEmai
 import type { Organisation, Client, Invoice } from "@/lib/supabase/types";
 import { ccRecipients } from "@/lib/email-recipients";
 import { writeEmailLog } from "@/lib/resend/email-log";
+import { denyAccountant } from "@/lib/accountant";
 
 const STATEMENT_STATUSES = ["issued", "sent", "overdue", "paid", "partial"];
 
@@ -30,6 +31,8 @@ export async function POST(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const blockedForAccountant = await denyAccountant();
+  if (blockedForAccountant) return blockedForAccountant;
   const { id } = await params;
   const supabase = await createClient();
 

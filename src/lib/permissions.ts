@@ -1,6 +1,12 @@
 import { createClient } from "./supabase/server";
 
-export type OrgRole = "owner" | "admin" | "finance" | "member";
+/**
+ * accountant: an outside bookkeeper/accountant. Reads everything, works on
+ * expenses and reconciliation, records payments, exports and closes periods,
+ * but can't create, change or send sales documents. Free on every plan and
+ * not counted as a seat.
+ */
+export type OrgRole = "owner" | "admin" | "finance" | "member" | "accountant";
 
 export type OrgAction =
   | "create_invoice"
@@ -13,6 +19,7 @@ export type OrgAction =
   | "manage_billing"
   | "manage_settings"
   | "view_reports"
+  | "manage_books"
   | "transfer_ownership";
 
 const ROLE_PERMISSIONS: Record<OrgAction, OrgRole[]> = {
@@ -20,12 +27,13 @@ const ROLE_PERMISSIONS: Record<OrgAction, OrgRole[]> = {
   send_invoice:       ["owner", "admin", "finance", "member"],
   void_invoice:       ["owner", "admin"],
   delete_invoice:     ["owner", "admin"],
-  record_payment:     ["owner", "admin", "finance"],
-  export_csv:         ["owner", "admin", "finance"],
+  record_payment:     ["owner", "admin", "finance", "accountant"],
+  export_csv:         ["owner", "admin", "finance", "accountant"],
   manage_team:        ["owner", "admin"],
   manage_billing:     ["owner"],
   manage_settings:    ["owner", "admin"],
-  view_reports:       ["owner", "admin", "finance"],
+  view_reports:       ["owner", "admin", "finance", "accountant"],
+  manage_books:       ["owner", "admin", "finance", "accountant"],
   transfer_ownership: ["owner"],
 };
 

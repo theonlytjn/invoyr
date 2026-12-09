@@ -5,7 +5,7 @@ import { z } from "zod";
 
 interface Params { params: Promise<{ id: string }> }
 
-const roleSchema = z.object({ role: z.enum(["admin", "member"]) });
+const roleSchema = z.object({ role: z.enum(["admin", "finance", "member", "accountant"]) });
 
 export async function PATCH(req: Request, { params }: Params) {
   const { id } = await params;

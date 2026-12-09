@@ -48,9 +48,11 @@ interface Props {
    * dialogs, just laid out as clearly marked buttons.
    */
   variant?: "menu" | "panel";
+  /** Accountant access: view, download and record payments only. */
+  readOnly?: boolean;
 }
 
-export default function InvoiceActions({ invoice, clientEmail, clientCc, defaultSubject, variant = "menu" }: Props) {
+export default function InvoiceActions({ invoice, clientEmail, clientCc, defaultSubject, variant = "menu", readOnly = false }: Props) {
   const router = useRouter();
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [creditNoteOpen, setCreditNoteOpen] = useState(false);
@@ -119,12 +121,12 @@ export default function InvoiceActions({ invoice, clientEmail, clientCc, default
     if (res.ok) router.refresh();
   }
 
-  const canIssue = invoice.status === "draft";
-  const canSend = ["draft", "issued"].includes(invoice.status);
-  const canRemind = ["sent", "issued", "overdue"].includes(invoice.status);
+  const canIssue = !readOnly && invoice.status === "draft";
+  const canSend = !readOnly && ["draft", "issued"].includes(invoice.status);
+  const canRemind = !readOnly && ["sent", "issued", "overdue"].includes(invoice.status);
   const canPay = ["sent", "issued", "overdue"].includes(invoice.status);
-  const canVoid = !["paid", "void"].includes(invoice.status);
-  const canCreditNote = ["issued", "sent", "partial", "paid", "overdue"].includes(invoice.status);
+  const canVoid = !readOnly && !["paid", "void"].includes(invoice.status);
+  const canCreditNote = !readOnly && ["issued", "sent", "partial", "paid", "overdue"].includes(invoice.status);
   const remainingBalance =
     invoice.total + (invoice.late_fee_amount ?? 0) - invoice.amount_paid - (invoice.credit_applied ?? 0);
 
@@ -216,16 +218,20 @@ export default function InvoiceActions({ invoice, clientEmail, clientCc, default
               Issue credit note
             </DropdownMenuItem>
           )}
-          <DropdownMenuItem
-            onClick={() => router.push(`/invoices/${invoice.id}/edit`)}
-          >
-            <PencilIcon size={16} className="mr-2" />
-            Edit invoice
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={handleDuplicate} disabled={duplicating}>
-            <CopyIcon size={16} className="mr-2" />
-            {duplicating ? "Duplicating…" : "Duplicate"}
-          </DropdownMenuItem>
+          {!readOnly && (
+            <>
+              <DropdownMenuItem
+                onClick={() => router.push(`/invoices/${invoice.id}/edit`)}
+              >
+                <PencilIcon size={16} className="mr-2" />
+                Edit invoice
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleDuplicate} disabled={duplicating}>
+                <CopyIcon size={16} className="mr-2" />
+                {duplicating ? "Duplicating…" : "Duplicate"}
+              </DropdownMenuItem>
+            </>
+          )}
           {canVoid && (
             <>
               <DropdownMenuSeparator />

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrg } from "@/lib/auth";
+import { getUserOrgRole } from "@/lib/permissions";
 import { getOrgPlan } from "@/lib/billing";
 import { canAccess } from "@/config/plans";
 import { computeTotals, discountLabel } from "@/lib/invoice-totals";
@@ -33,6 +34,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
   const { id } = await params;
   const org = await requireOrg();
   const showInvoyrBranding = !canAccess(await getOrgPlan(org.id), "white_label");
+  const readOnly = (await getUserOrgRole(org.id)) === "accountant";
   const supabase = await createClient();
 
   const [{ data }, { data: auditLogs }, { data: emailLogs }] = await Promise.all([
@@ -130,6 +132,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
               clientEmail={client?.email ?? null}
               clientCc={client?.cc_emails ?? []}
               defaultSubject={INVOICE_SENT_COPY.subject(invoice.invoice_number, org.name)}
+              readOnly={readOnly}
             />
           </div>
         }
@@ -217,6 +220,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
 
           <InvoiceActions
             variant="panel"
+            readOnly={readOnly}
             invoice={invoice}
             clientEmail={client?.email ?? null}
             clientCc={client?.cc_emails ?? []}

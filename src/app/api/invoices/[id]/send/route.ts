@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { composeSchema, sendInvoiceEmail } from "@/lib/invoices/send-invoice-email";
+import { denyAccountant } from "@/lib/accountant";
 
 /**
  * Sends the invoice to its client. The body is the optional compose box:
  * `{ subject?, message?, cc? }`. An empty body sends the standard email.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const blockedForAccountant = await denyAccountant();
+  if (blockedForAccountant) return blockedForAccountant;
   const { id } = await params;
   const supabase = await createClient();
 

@@ -1,5 +1,8 @@
 export function escapeCell(v: unknown): string {
-  const s = String(v ?? "");
+  let s = String(v ?? "");
+  // Spreadsheet formula injection: a supplier name or description read from a
+  // receipt could start with "=". Neutralise it so Excel shows it as text.
+  if (typeof v === "string" && /^[=+@\t\r]/.test(s)) s = `'${s}`;
   return s.includes(",") || s.includes('"') || s.includes("\n")
     ? `"${s.replace(/"/g, '""')}"`
     : s;
