@@ -7,7 +7,7 @@ export interface HelpGuide {
   title: string;
   summary: string;
   /** Grouping on the index page. */
-  section: "Getting started" | "Getting paid" | "Running your business" | "Your account";
+  section: "Getting started" | "Getting paid" | "Running your business" | "Accounts & your accountant" | "Your account";
   /** Rough reading time, shown so people can judge before clicking. */
   minutes: number;
 }
@@ -54,6 +54,22 @@ export const HELP_GUIDES: HelpGuide[] = [
     minutes: 3,
   },
   {
+    slug: "getting-ready-for-your-accountant",
+    title: "Getting your books ready for your accountant",
+    summary:
+      "Scan receipts, sort expenses, reconcile your bank and send your accountant one tidy year-end pack.",
+    section: "Accounts & your accountant",
+    minutes: 6,
+  },
+  {
+    slug: "accounts-for-accountants",
+    title: "A guide for accountants and bookkeepers",
+    summary:
+      "What your client's Invoyr account gives you: free access, HMRC-aligned expenses, reconciliation, a VAT estimate, period locks and a year-end pack.",
+    section: "Accounts & your accountant",
+    minutes: 7,
+  },
+  {
     slug: "plans-and-billing",
     title: "Your trial, plan and billing",
     summary:
@@ -71,5 +87,6 @@ export const HELP_SECTIONS = [
   "Getting started",
   "Getting paid",
   "Running your business",
+  "Accounts & your accountant",
   "Your account",
 ] as const;

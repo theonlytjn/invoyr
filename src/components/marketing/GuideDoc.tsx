@@ -37,7 +37,7 @@ export default function GuideDoc({
           [&_h3]:mt-8 [&_h3]:font-medium [&_h3]:text-lg [&_h3]:text-neutral-900 dark:[&_h3]:text-neutral-100
           [&_a]:text-emerald-600 dark:[&_a]:text-emerald-400 [&_a]:underline [&_a]:underline-offset-2
           [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-2
-          [&_strong]:text-neutral-900 dark:[&_strong]:text-neutral-100"
+          [&_strong]:text-neutral-900 dark:[&_strong]:text-neutral-100 [&_code]:font-mono [&_code]:text-[0.9em]"
       >
         {children}
       </div>

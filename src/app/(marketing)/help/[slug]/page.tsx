@@ -314,6 +314,214 @@ const BODIES: Record<string, React.ReactNode> = {
       </p>
     </>
   ),
+
+  "getting-ready-for-your-accountant": (
+    <>
+      <p>
+        Whether you&apos;re a sole trader doing Self Assessment or a limited company with year-end
+        accounts, your accountant needs the same things: what you invoiced, what you were paid, what
+        you spent (with receipts), and proof it all matches your bank. Invoyr keeps all of that in one
+        place, so the year end is a download, not a shoebox.
+      </p>
+
+      <h2>1. Get your receipts in</h2>
+      <p>
+        Go to <strong>Expenses → Scan receipts</strong> and drop in your receipts and supplier
+        invoices — PDFs, or photos taken on your phone. You can add up to ten at a time, and as many
+        batches as you like.
+      </p>
+      <p>
+        Invoyr reads each one and fills in the supplier, date, total, VAT and a suggested category.
+        Nothing is counted until you&apos;ve checked it: each receipt waits in <strong>To review</strong> at
+        the top of the Expenses page. Open one to check it, then press <strong>Save &amp; approve</strong>,
+        or use <strong>Approve all</strong> once you&apos;ve looked through the list.
+      </p>
+      <p>
+        Prefer to type? <strong>New expense</strong> still works, and you can attach the receipt there.
+        Receipts are stored privately — only you and people you invite can open them.
+      </p>
+
+      <h2>2. Pick the right category</h2>
+      <p>
+        The categories match the expense headings on HMRC&apos;s self-employment return, so each total
+        drops straight into the right box. A few that trip people up:
+      </p>
+      <ul>
+        <li><strong>Equipment &amp; hardware</strong> — things you keep for more than a year (a laptop, a camera). These are claimed as capital allowances rather than as a day-to-day cost.</li>
+        <li><strong>Meals &amp; entertainment</strong> — client lunches and hospitality usually <em>aren&apos;t</em> tax-deductible. Meals while travelling for work go under <strong>Travel &amp; vehicle</strong>.</li>
+        <li><strong>Loan interest</strong> — only the interest, not the repayments.</li>
+        <li><strong>Bank &amp; card charges</strong> — including Stripe and PayPal fees.</li>
+      </ul>
+      <p>
+        If you&apos;re VAT registered, check the <strong>VAT included</strong> figure on each expense —
+        it&apos;s what you can reclaim.
+      </p>
+
+      <h2>3. Reconcile your bank</h2>
+      <p>
+        Go to <strong>Accounts → Reconcile bank</strong>. Download a statement from your online banking
+        as a CSV file and upload it (you can upload the same statement twice without creating
+        duplicates). If your bank is connected through Open Banking, transactions appear on their own.
+      </p>
+      <p>For each line, Invoyr suggests what it is:</p>
+      <ul>
+        <li><strong>Money in</strong> — the invoice it pays. <strong>Record payment &amp; match</strong> marks the invoice paid and ties the two together.</li>
+        <li><strong>Money out</strong> — the expense it matches. No expense yet? Pick a category and press <strong>Create expense</strong>.</li>
+        <li><strong>Not business / transfer</strong> — for moving money between your own accounts, money you&apos;ve taken out for yourself, or loans.</li>
+      </ul>
+
+      <h2>4. Check the Accounts page</h2>
+      <p>
+        <strong>Accounts</strong> shows your income, expenses by HMRC heading, profit, a VAT return
+        estimate and a rough tax estimate for the period. A short checklist at the top tells you what
+        still needs attention — receipts waiting for review, expenses without a receipt, unpaid
+        invoices and unreconciled bank lines.
+      </p>
+      <p>
+        Choose the tax year (6 April to 5 April) for Self Assessment, or your company&apos;s financial
+        year using custom dates. <strong>Invoice date</strong> counts sales when you invoice them;
+        <strong> Money received</strong> counts them when you&apos;re paid. Ask your accountant which
+        one you use.
+      </p>
+      <p>
+        <strong>These are estimates.</strong> They&apos;re only as good as what&apos;s recorded, use simplified
+        tax rules, and must be checked by a qualified accountant before anything is filed.
+      </p>
+
+      <h2>5. Invite your accountant — free</h2>
+      <p>
+        In <strong>Settings → Team</strong>, invite your accountant with the <strong>Accountant</strong>
+        role. It&apos;s free on every plan and doesn&apos;t use a team seat. They can see everything, tidy up
+        your expenses, reconcile and download what they need — but they can&apos;t create invoices or
+        send anything to your clients.
+      </p>
+
+      <h2>6. Send the year-end pack</h2>
+      <p>
+        On the <strong>Accounts</strong> page, choose the period and press <strong>Download year-end
+        pack</strong>. You get one ZIP file with:
+      </p>
+      <ul>
+        <li>a summary of income, expenses by HMRC heading, profit and VAT</li>
+        <li>every invoice, as a spreadsheet and as PDFs</li>
+        <li>payments received and credit notes</li>
+        <li>every expense with its category, VAT and receipt</li>
+        <li>all your receipts, renamed by date, supplier and amount</li>
+      </ul>
+      <p>
+        Email it, or share it however your accountant prefers. If they have their own login, they can
+        download it themselves.
+      </p>
+
+      <h2>Little and often</h2>
+      <p>
+        Ten minutes a month — scan the month&apos;s receipts, upload the bank statement, clear the
+        checklist — saves a lost weekend in January.
+      </p>
+    </>
+  ),
+
+  "accounts-for-accountants": (
+    <>
+      <p>
+        Invoyr is invoicing software for freelancers and small businesses. If one of your clients
+        uses it, this is what it gives you, and how to get their records ready to work with in a few
+        minutes rather than a few evenings.
+      </p>
+
+      <h2>Your access</h2>
+      <p>
+        Your client invites you from <strong>Settings → Team</strong> with the <strong>Accountant</strong>
+        role. It&apos;s free on every plan and doesn&apos;t use one of their seats. If you look after several
+        clients on Invoyr, you&apos;ll have one login and can switch between businesses from the menu at
+        the top of the sidebar.
+      </p>
+      <p>With Accountant access you can:</p>
+      <ul>
+        <li>see every invoice, estimate, credit note, client, payment and expense</li>
+        <li>add, recategorise and approve expenses, and scan receipts</li>
+        <li>record payments and reconcile the bank</li>
+        <li>download exports and the year-end pack</li>
+        <li>close (lock) a period once it&apos;s filed</li>
+      </ul>
+      <p>
+        You can&apos;t create, edit, send or void invoices or estimates, change clients, or email your
+        client&apos;s customers. That&apos;s enforced in the database, not just hidden in the interface.
+      </p>
+
+      <h2>Expenses and receipts</h2>
+      <p>
+        Expense categories line up with the SA103F expense headings (cost of goods, staff costs, car,
+        van and travel, rent/rates/power/insurance, repairs, phone and office, advertising and
+        entertainment, loan interest, financial charges, bad debts, professional fees, other), plus
+        equipment, which is flagged for capital allowances. Each expense stores the gross amount, the
+        VAT within it, the supplier, how it was paid and the receipt.
+      </p>
+      <p>
+        Receipts your client scans are read automatically and wait in <strong>To review</strong> on the
+        Expenses page until someone approves them. Only approved expenses count in reports and exports,
+        and the Accounts page tells you how many are still waiting.
+      </p>
+
+      <h2>Reconciliation</h2>
+      <p>
+        <strong>Accounts → Reconcile bank</strong> takes a statement CSV from any UK bank (one signed
+        amount column, or separate paid in and paid out columns) or an Open Banking feed. Each line gets
+        suggested matches: receipts to unpaid invoices (recording the payment), receipts to invoices
+        already marked paid, and payments out to expenses. Unmatched payments out can be turned into an
+        expense in one step; transfers, drawings and loans can be marked as not business.
+      </p>
+
+      <h2>The Accounts page</h2>
+      <p>For any date range, on an invoice-date (accruals) or money-received (cash) basis:</p>
+      <ul>
+        <li>income net of VAT, after credit notes; late fees are included and treated as outside the scope of VAT</li>
+        <li>expenses by SA103F heading and box, with net, VAT and the cost to the business (gross if the business isn&apos;t VAT registered)</li>
+        <li>profit before tax adjustments</li>
+        <li>a VAT return estimate (boxes 1 and 4 to 7; 2, 8 and 9 are £0)</li>
+        <li>a tax estimate: income tax and Class 4 NI for a sole trader, or corporation tax with marginal relief plus the director&apos;s salary and dividend tax for a company, using the current year&apos;s rates for England, Wales and Northern Ireland</li>
+      </ul>
+      <p>
+        Only the business&apos;s home currency is counted; anything in other currencies is listed but left out
+        of the totals, and the page says so. Invoice discounts come off the gross, so net and VAT are
+        scaled down in proportion.
+      </p>
+      <p>
+        <strong>The estimates are a starting point, not a computation.</strong> They don&apos;t cover Scottish
+        rates, losses, pension relief, student loans, associated companies, short accounting periods or
+        the flat rate scheme. Please treat every figure as something to check.
+      </p>
+
+      <h2>The year-end pack</h2>
+      <p>One ZIP for the period you choose:</p>
+      <ul>
+        <li><code>summary.csv</code> — income, expenses by heading, profit and the VAT estimate</li>
+        <li><code>invoices.csv</code> and <code>invoice-pdfs/</code></li>
+        <li><code>payments-received.csv</code> and <code>credit-notes.csv</code></li>
+        <li><code>expenses.csv</code> — date, supplier, category, SA103F heading and box, net, VAT, gross and the receipt&apos;s file name</li>
+        <li><code>receipts/</code> — named <code>date_supplier_amount</code></li>
+        <li><code>README.txt</code> — anything missing, such as expenses without receipts or receipts still waiting for review</li>
+      </ul>
+      <p>
+        For Xero or QuickBooks, <strong>Reports → Accounting exports</strong> produces import-ready CSVs
+        for invoices, contacts and expenses. Expenses go in tax-exclusive with VAT on its own line.
+      </p>
+
+      <h2>Closing a period</h2>
+      <p>
+        Once a period is filed, use <strong>Close the books</strong> on the Accounts page. Nothing dated on
+        or before that day can then be added, changed or deleted — expenses, invoices or invoice lines —
+        by anyone, until the period is reopened. Payments can still be recorded against older invoices.
+        Closing and reopening are both written to the audit log.
+      </p>
+
+      <h2>Questions or ideas</h2>
+      <p>
+        We&apos;re building this with accountants. If something would save you time, tell us on the{" "}
+        <Link href="/roadmap">roadmap</Link> or email us from the <Link href="/contact">contact page</Link>.
+      </p>
+    </>
+  ),
 };
 
 export default async function HelpGuidePage({ params }: { params: Promise<{ slug: string }> }) {
