@@ -22,6 +22,7 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (!invoice) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
+  if (invoice.accept_card === false) return NextResponse.json({ error: "Card payments are turned off for this invoice. Please pay by bank transfer." }, { status: 400 });
 
   const { data: orgRow } = await supabase
     .from("org_members")

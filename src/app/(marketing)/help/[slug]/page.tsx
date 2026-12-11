@@ -170,6 +170,14 @@ const BODIES: Record<string, React.ReactNode> = {
         Clients can also pay by debit or credit card through PayPal without a PayPal account.
       </p>
 
+      <h2>Turning card payments off for one invoice</h2>
+      <p>
+        On a big job you may not want to pay card fees. Switch off{" "}
+        <strong>Accept card payments</strong> when you create the invoice, or from the invoice
+        page at any time before it&apos;s paid. The payment page then hides card and PayPal and
+        shows only your bank details. It&apos;s on by default.
+      </p>
+
       <h2>Bank transfer</h2>
       <p>
         Add your account name, sort code and account number (or IBAN and BIC) and they&apos;ll be

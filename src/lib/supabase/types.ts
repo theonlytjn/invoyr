@@ -180,6 +180,8 @@ export interface Invoice {
   late_fee_amount: number;
   late_fee_applied_at: string | null;
   credit_applied: number;
+  /** False = no card or PayPal on the pay page; bank transfer only. */
+  accept_card: boolean;
   created_at: string;
   updated_at: string;
 }

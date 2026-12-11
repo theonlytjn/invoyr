@@ -15,13 +15,14 @@ export async function POST(
 
   const { data: invoice } = await supabase
     .from("invoices")
-    .select("id, org_id, invoice_number, total, amount_paid, currency, status, late_fee_amount, credit_applied, clients(email)")
+    .select("id, org_id, invoice_number, total, amount_paid, currency, status, late_fee_amount, credit_applied, accept_card, clients(email)")
     .eq("public_token", token)
     .single();
 
   if (!invoice) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   if (invoice.status === "paid") return NextResponse.json({ error: "Invoice already paid" }, { status: 400 });
   if (invoice.status === "void") return NextResponse.json({ error: "Invoice is void" }, { status: 400 });
+  if ((invoice as { accept_card?: boolean }).accept_card === false) return NextResponse.json({ error: "Card payments are turned off for this invoice. Please pay by bank transfer." }, { status: 400 });
 
   const lateFeeAmount = (invoice as { late_fee_amount?: number }).late_fee_amount ?? 0;
   const creditApplied = (invoice as { credit_applied?: number }).credit_applied ?? 0;

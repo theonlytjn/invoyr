@@ -83,8 +83,11 @@ export default async function PayPage({ params, searchParams }: Props) {
 
   // Which payment methods are available, in display order. The leading "Or" on
   // a section heading only makes sense when a method is shown above it.
-  const showStripe = Boolean(orgRow?.stripe_account_id) && amountDue > 0;
-  const showPaypal = canPaypal && Boolean(orgRow?.paypal_email) && amountDue > 0;
+  // The sender can switch card payments off per invoice (e.g. to avoid fees on a
+  // large job). That hides PayPal too, since PayPal checkout also takes cards.
+  const acceptCard = (invoice as { accept_card?: boolean }).accept_card !== false;
+  const showStripe = acceptCard && Boolean(orgRow?.stripe_account_id) && amountDue > 0;
+  const showPaypal = acceptCard && canPaypal && Boolean(orgRow?.paypal_email) && amountDue > 0;
   const showBank = Boolean(orgRow?.bank_account_name || orgRow?.bank_account_number);
   const paypalHeading = showStripe ? "Or pay with PayPal" : "Pay with PayPal";
   const bankHeading = showStripe || showPaypal ? "Or pay by bank transfer" : "Pay by bank transfer";

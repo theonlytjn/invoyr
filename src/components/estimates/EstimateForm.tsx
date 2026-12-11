@@ -146,6 +146,7 @@ export default function EstimateForm({ org, clients, estimate, existingItems, mo
     late_fee_amount: 0,
     late_fee_applied_at: null,
     credit_applied: 0,
+    accept_card: true,
     created_at: "",
     updated_at: "",
   };

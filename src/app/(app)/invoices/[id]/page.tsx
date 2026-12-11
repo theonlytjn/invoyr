@@ -13,6 +13,7 @@ import InvoiceStatusBadge from "@/components/invoices/InvoiceStatusBadge";
 import InvoiceActions from "@/components/invoices/InvoiceActions";
 import { INVOICE_SENT_COPY } from "@/config/email-copy";
 import CopyPaymentLink from "@/components/invoices/CopyPaymentLink";
+import CardPaymentsToggle from "@/components/invoices/CardPaymentsToggle";
 import { TEMPLATE_MAP } from "@/components/invoice-templates";
 import type { Metadata } from "next";
 import FitToWidth from "@/components/invoices/FitToWidth";
@@ -226,6 +227,14 @@ export default async function InvoiceDetailPage({ params }: Props) {
             clientCc={client?.cc_emails ?? []}
             defaultSubject={INVOICE_SENT_COPY.subject(invoice.invoice_number, org.name)}
           />
+
+          {!readOnly && invoice.status !== "void" && invoice.status !== "paid" && (
+            <CardPaymentsToggle
+              invoiceId={invoice.id}
+              initial={invoice.accept_card !== false}
+              hasBankDetails={Boolean(org.bank_account_name || org.bank_account_number)}
+            />
+          )}
 
           {invoice.public_token && invoice.status !== "void" && (
             <CopyPaymentLink url={`${process.env.NEXT_PUBLIC_APP_URL ?? "https://app.invoyr.io"}/pay/${invoice.public_token}`} />

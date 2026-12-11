@@ -757,6 +757,8 @@ alter table public.organisations add column if not exists late_fee_grace_days in
 -- invoices: late fee tracking
 alter table public.invoices add column if not exists late_fee_amount     numeric(12,2) not null default 0;
 alter table public.invoices add column if not exists late_fee_applied_at timestamptz;
+-- Per-invoice switch: false hides card (Stripe) and PayPal on the pay page; bank transfer only.
+alter table public.invoices add column if not exists accept_card boolean not null default true;
 
 -- invoices: total credits applied (from credit notes)
 alter table public.invoices add column if not exists credit_applied numeric(12,2) not null default 0;

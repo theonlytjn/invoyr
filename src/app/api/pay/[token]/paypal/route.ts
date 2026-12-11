@@ -17,13 +17,14 @@ export async function POST(
 
   const { data: invoice } = await supabase
     .from("invoices")
-    .select("id, org_id, invoice_number, total, amount_paid, currency, status, late_fee_amount, credit_applied")
+    .select("id, org_id, invoice_number, total, amount_paid, currency, status, late_fee_amount, credit_applied, accept_card")
     .eq("public_token", token)
     .single();
 
   if (!invoice) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
   if (invoice.status === "paid") return NextResponse.json({ error: "Invoice already paid" }, { status: 400 });
   if (invoice.status === "void") return NextResponse.json({ error: "Invoice is void" }, { status: 400 });
+  if ((invoice as { accept_card?: boolean }).accept_card === false) return NextResponse.json({ error: "Card payments are turned off for this invoice. Please pay by bank transfer." }, { status: 400 });
 
   if (!canAccess(await getOrgPlan(invoice.org_id), "paypal_payments")) {
     return NextResponse.json({ error: "PayPal payments require the Business plan." }, { status: 403 });

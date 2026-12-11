@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import ClientQuickCreateDialog from "@/components/clients/ClientQuickCreateDialog";
+import { CardPaymentsSwitch } from "./CardPaymentsToggle";
 import { formatCurrency } from "@/lib/utils";
 import type { Client, Invoice, InvoiceItem, Organisation, InvoiceTemplate } from "@/lib/supabase/types";
 
@@ -62,6 +63,7 @@ export default function InvoiceForm({ org, clients, invoice, existingItems, invo
   const [poNumber, setPoNumber] = useState(invoice?.po_number ?? "");
   const [discount, setDiscount] = useState(invoice?.discount ?? 0);
   const [discountReason, setDiscountReason] = useState(invoice?.discount_reason ?? "");
+  const [acceptCard, setAcceptCard] = useState(invoice?.accept_card ?? true);
   const [items, setItems] = useState<LineItemRow[]>(
     existingItems?.map(itemToRow) ?? [
       { id: crypto.randomUUID(), description: "", quantity: 1, unit_price: 0, vat_rate: 20 },
@@ -103,6 +105,7 @@ export default function InvoiceForm({ org, clients, invoice, existingItems, invo
       notes: notes || null,
       terms: terms || null,
       po_number: poNumber || null,
+      accept_card: acceptCard,
     };
 
     if (mode === "create") {
@@ -392,6 +395,11 @@ export default function InvoiceForm({ org, clients, invoice, existingItems, invo
           </div>
         </div>
 
+        <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6 space-y-3">
+          <h2 className="font-semibold text-neutral-950 dark:text-neutral-50">How your client can pay</h2>
+          <CardPaymentsSwitch checked={acceptCard} onChange={setAcceptCard} id="invoice-accept-card" />
+        </div>
+
         <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6 space-y-4">
           <h2 className="font-semibold text-neutral-950 dark:text-neutral-50">Notes & terms</h2>
           <div className="space-y-1.5">
@@ -479,6 +487,7 @@ export default function InvoiceForm({ org, clients, invoice, existingItems, invo
                   updated_at: "",
                   client_id: clientId || null,
                   po_number: poNumber || null,
+                  accept_card: acceptCard,
                 }}
                 items={items.map((item, idx) => ({
                   id: idx,

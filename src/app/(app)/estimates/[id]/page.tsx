@@ -98,6 +98,7 @@ export default async function EstimateDetailPage({ params }: Props) {
     late_fee_amount: 0,
     late_fee_applied_at: null,
     credit_applied: 0,
+    accept_card: true,
     created_at: estimate.created_at,
     updated_at: estimate.updated_at,
   };

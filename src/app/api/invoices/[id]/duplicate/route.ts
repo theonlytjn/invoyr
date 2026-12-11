@@ -51,6 +51,7 @@ export async function POST(
       vat_amount: source.vat_amount,
       total: source.total,
       amount_paid: 0,
+      accept_card: source.accept_card ?? true,
     })
     .select()
     .single();
