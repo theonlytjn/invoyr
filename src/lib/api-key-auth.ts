@@ -1,7 +1,15 @@
 import { createHash } from "crypto";
 import { createServiceClient } from "./supabase/server";
 
-export async function validateApiKey(authHeader: string | null): Promise<{ orgId: string } | null> {
+export type ApiKeyScope = "read" | "write";
+
+export interface ApiKeyAuth {
+  orgId: string;
+  keyId: string;
+  scopes: ApiKeyScope[];
+}
+
+export async function validateApiKey(authHeader: string | null): Promise<ApiKeyAuth | null> {
   if (!authHeader?.startsWith("Bearer inv_")) return null;
   const token = authHeader.slice(7); // strip "Bearer "
 
@@ -10,7 +18,7 @@ export async function validateApiKey(authHeader: string | null): Promise<{ orgId
 
   const { data: key } = await supabase
     .from("api_keys")
-    .select("id, org_id, revoked_at, expires_at")
+    .select("id, org_id, scopes, revoked_at, expires_at")
     .eq("key_hash", hash)
     .single();
 
@@ -24,5 +32,5 @@ export async function validateApiKey(authHeader: string | null): Promise<{ orgId
     .eq("id", key.id)
     .then(() => {});
 
-  return { orgId: key.org_id };
+  return { orgId: key.org_id, keyId: key.id, scopes: key.scopes ?? ["read"] };
 }

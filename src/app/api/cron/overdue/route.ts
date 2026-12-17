@@ -4,7 +4,7 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { getOrgIdsWithFeature } from "@/lib/billing";
 import { sendTransactionalEmail } from "@/lib/resend/send-transactional-email";
 import { OverdueReminderEmail } from "@/emails/transactional/OverdueReminderEmail";
-import { dispatchWebhook } from "@/lib/webhooks/dispatch";
+import { dispatchInvoiceWebhook } from "@/lib/webhooks/invoice-events";
 import { runAutomations } from "@/lib/automations/execute";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { outstandingBalance } from "@/lib/bulk-actions";
@@ -44,10 +44,7 @@ export async function GET(req: NextRequest) {
     // Fire webhooks + automations for each newly-overdue invoice (best-effort)
     await Promise.allSettled(
       newlyOverdue.map((inv) => Promise.all([
-        dispatchWebhook(inv.org_id, "invoice.overdue", {
-          id: inv.id,
-          invoice_number: inv.invoice_number,
-        }),
+        dispatchInvoiceWebhook(inv.org_id, "invoice.overdue", inv.id),
         runAutomations(inv.org_id, "invoice.overdue", {
           invoice_id: inv.id,
           invoice_number: inv.invoice_number,

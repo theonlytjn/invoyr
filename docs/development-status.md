@@ -1,6 +1,6 @@
 # Invoyr — Development Status & Handoff
 
-_Last updated: 26 September 2026._
+_Last updated: 17 December 2026._
 _Snapshot of everything completed in the recent development phase and what's left before/at launch._
 
 ---
@@ -14,6 +14,12 @@ The product is **feature-complete and security-hardened**. Open Banking (TrueLay
 ---
 
 ## ✅ Completed this phase
+
+### API write access (17 Dec 2026)
+- API keys now have scopes (read only, or read and write). New routes: `POST /api/v1/clients`, `POST /api/v1/invoices`, `POST /api/v1/invoices/:id/send`; `GET /clients?email=`; `pay_url` on invoice reads. Built for TJN Hub's deposit invoices. Retries are safe with `external_ref`.
+- Invoice webhooks share one payload and now fire for every payment route (PayPal, recorded by hand and bulk were silent before), plus `invoice.partial_payment` and `invoice.viewed`.
+- Schema section 26 applied to production as migration `api_write_access`.
+- Reference, and where it differs from the brief: `docs/INV-011-api-write-access.md`.
 
 ### Marketing site
 - **Light/dark dual-theme** across all marketing pages with a header toggle. Time-based default (dark 19:00–07:00 local), explicit toggle persists in `localStorage`, no-flash inline script. Marketing pages kept **static** for speed.

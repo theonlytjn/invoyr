@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createElement } from "react";
 import { getStripe } from "@/lib/stripe/client";
 import { createServiceClient } from "@/lib/supabase/server";
-import { dispatchWebhook } from "@/lib/webhooks/dispatch";
+import { queuePaymentWebhooks } from "@/lib/webhooks/invoice-events";
 import { runAutomations } from "@/lib/automations/execute";
 import { sendTransactionalEmail } from "@/lib/resend/send-transactional-email";
 import { PaymentFailedEmail } from "@/emails/transactional/PaymentFailedEmail";
@@ -163,17 +163,7 @@ async function handleInvoiceCheckout(session: Stripe.Checkout.Session): Promise<
     meta: { stripe_session: session.id, amount: amountPaid },
   });
 
-  dispatchWebhook(orgId, "payment.received", {
-    invoice_id: invoiceId,
-    amount: amountPaid,
-    currency,
-    method: "stripe",
-  }).catch(() => {});
-  dispatchWebhook(orgId, "invoice.paid", {
-    id: invoiceId,
-    amount_paid: amountPaid,
-    currency,
-  }).catch(() => {});
+  queuePaymentWebhooks(orgId, invoiceId, { amount: amountPaid, method: "stripe" }, true);
 
   // Send receipt email to client + payment notification to org owner
   const [{ data: invoice }, { data: org }, { data: members }] = await Promise.all([

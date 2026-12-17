@@ -119,7 +119,7 @@ Custom logo and brand colour on all plans. White-label the invoices and pay/port
 Automated overdue and payment reminders, plus an automation rules engine that fires on events (invoice sent/paid/overdue, estimate approved/rejected/expired) to email clients or notify the owner (Pro). System emails like a weekly digest run for everyone.
 
 ### Developer platform & compliance
-Public REST API (`/v1`) with hashed API keys, and signed webhooks across eight event types (invoice sent/paid/void/overdue, estimate approved/rejected, payment received, client created). Full audit log. Self-serve GDPR data export and account deletion.
+Public REST API (`/v1`) with hashed, scoped API keys: read invoices, clients and payments, create clients, and create and send invoices. Signed webhooks across ten event types (invoice sent/viewed/part-paid/paid/overdue/void, estimate approved/rejected, payment received, client created). Full audit log. Self-serve GDPR data export and account deletion.
 
 ---
 

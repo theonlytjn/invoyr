@@ -2,18 +2,8 @@
 
 import { useState } from "react";
 import { TrashIcon, PlusIcon, CheckIcon } from "@/components/icons";
+import { WEBHOOK_EVENTS } from "@/lib/webhooks/events";
 import type { WebhookEndpoint, WebhookEventType } from "@/lib/supabase/types";
-
-const ALL_EVENTS: { value: WebhookEventType; label: string; group: string }[] = [
-  { value: "invoice.sent",      label: "Invoice sent",       group: "Invoices" },
-  { value: "invoice.paid",      label: "Invoice paid",       group: "Invoices" },
-  { value: "invoice.void",      label: "Invoice voided",     group: "Invoices" },
-  { value: "invoice.overdue",   label: "Invoice overdue",    group: "Invoices" },
-  { value: "estimate.approved", label: "Estimate approved",  group: "Estimates" },
-  { value: "estimate.rejected", label: "Estimate rejected",  group: "Estimates" },
-  { value: "payment.received",  label: "Payment received",   group: "Payments" },
-  { value: "client.created",    label: "Client created",     group: "Clients" },
-];
 
 interface Props {
   initialEndpoints: Omit<WebhookEndpoint, "secret">[];
@@ -80,7 +70,7 @@ export default function WebhooksPanel({ initialEndpoints }: Props) {
     });
   }
 
-  const groups = [...new Set(ALL_EVENTS.map((e) => e.group))];
+  const groups = [...new Set(WEBHOOK_EVENTS.map((e) => e.group))];
 
   return (
     <div className="space-y-4">
@@ -120,7 +110,7 @@ export default function WebhooksPanel({ initialEndpoints }: Props) {
               {groups.map((group) => (
                 <div key={group}>
                   <p className="text-xs font-semibold text-neutral-400 uppercase tracking-wide mt-2 mb-1">{group}</p>
-                  {ALL_EVENTS.filter((e) => e.group === group).map((ev) => (
+                  {WEBHOOK_EVENTS.filter((e) => e.group === group).map((ev) => (
                     <label key={ev.value} className="flex items-center gap-2.5 py-1 cursor-pointer">
                       {/* A real checkbox, visually replaced: the previous div
                           could not be reached or toggled by keyboard at all. */}

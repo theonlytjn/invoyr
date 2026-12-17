@@ -5,6 +5,7 @@ import { requireOrg } from "@/lib/auth";
 import { outstandingBalance, paymentOutcome } from "@/lib/bulk-actions";
 import { createCreditNote } from "@/lib/credit-notes";
 import { formatCurrency } from "@/lib/utils";
+import { queuePaymentWebhooks } from "@/lib/webhooks/invoice-events";
 
 // Full db enum (see `payment_method` in supabase/schema.sql). Unlike the bulk
 // mark-paid route, "stripe" is included here: recording one payment is a
@@ -217,6 +218,7 @@ export async function POST(
     });
 
     if (creditNoteError || !creditNote) {
+      queuePaymentWebhooks(org.id, invoice.id, { amount, method }, false);
       return NextResponse.json(
         {
           error: `Payment recorded, but the write-off failed: ${creditNoteError ?? "unknown error"}`,
@@ -232,6 +234,8 @@ export async function POST(
     // between page load and submit) and would then misreport what the user consented to.
     creditNoteAmount = creditNote.amount;
   }
+
+  queuePaymentWebhooks(org.id, invoice.id, { amount, method }, newStatus === "paid" || creditNoteIssued);
 
   return NextResponse.json({ ok: true, creditNoteIssued, creditNoteNumber, creditNoteAmount });
 }

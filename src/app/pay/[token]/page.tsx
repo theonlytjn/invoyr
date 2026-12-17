@@ -6,6 +6,7 @@ import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { computeTotals, discountLabel } from "@/lib/invoice-totals";
 import { needsBorderOnWhite, readableTextColor } from "@/lib/contrast";
 import { resolveDocumentClient } from "@/lib/client-snapshot";
+import { queueInvoiceWebhook } from "@/lib/webhooks/invoice-events";
 import PayButton from "./PayButton";
 import PayPalButton from "./PayPalButton";
 
@@ -68,7 +69,9 @@ export default async function PayPage({ params, searchParams }: Props) {
       entity_id: invoice.id,
       meta: { source: "pay_page" },
     });
+    // Without the row, the next visit would look like the first one again.
     if (viewLogError) console.error("invoice.page_viewed not recorded", viewLogError);
+    else queueInvoiceWebhook(invoice.org_id, "invoice.viewed", invoice.id);
   }
 
   const lateFeeAmount = (invoice as { late_fee_amount?: number }).late_fee_amount ?? 0;

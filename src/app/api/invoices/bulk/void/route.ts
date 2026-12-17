@@ -6,6 +6,7 @@ import { requireOrg } from "@/lib/auth";
 import { orgHasFeature } from "@/lib/billing";
 import { isVoidable } from "@/lib/bulk-actions";
 import { denyAccountant } from "@/lib/accountant";
+import { queueInvoiceWebhook } from "@/lib/webhooks/invoice-events";
 
 const schema = z.object({ ids: bulkIdsSchema() });
 
@@ -53,6 +54,8 @@ export async function POST(req: NextRequest) {
       meta: { invoice_number: inv.invoice_number, bulk: true },
     }))
   );
+
+  for (const id of voidIds) queueInvoiceWebhook(org.id, "invoice.void", id);
 
   return NextResponse.json({ voided: voidable.length, skipped: ids.length - voidable.length });
 }

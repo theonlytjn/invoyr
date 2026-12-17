@@ -37,7 +37,10 @@ export function clientIp(req: NextRequest): string {
 }
 
 /** The shape we depend on, so the fail-open behaviour can be tested with a stub. */
-type Limiter = { limit: (key: string) => Promise<{ success: boolean }> };
+type Limiter = { limit: (key: string) => Promise<{ success: boolean; reset?: number }> };
+
+/** `retryAfter` is the seconds until the window resets, set when a request is refused. */
+export type RateLimitResult = { success: boolean; retryAfter?: number };
 
 /**
  * Runs the limiter, allowing the request if the limiter itself is unavailable.
@@ -53,12 +56,13 @@ type Limiter = { limit: (key: string) => Promise<{ success: boolean }> };
  * reached, the right failure is to let the request through and make the outage
  * loud in the logs — not to stop taking money.
  */
-export async function checkLimit(limiter: Limiter | null, key: string): Promise<{ success: boolean }> {
+export async function checkLimit(limiter: Limiter | null, key: string): Promise<RateLimitResult> {
   if (!limiter) return { success: true };
 
   try {
-    const { success } = await limiter.limit(key);
-    return { success };
+    const { success, reset } = await limiter.limit(key);
+    if (success || !reset) return { success };
+    return { success, retryAfter: Math.max(1, Math.ceil((reset - Date.now()) / 1000)) };
   } catch (error) {
     console.error("[rate-limit] limiter unreachable — allowing request", {
       key,
@@ -78,6 +82,6 @@ export async function rateLimit(
   identifier: string,
   limit: number,
   windowSeconds: number,
-): Promise<{ success: boolean }> {
+): Promise<RateLimitResult> {
   return checkLimit(getLimiter(limit, windowSeconds), `${bucket}:${identifier}`);
 }

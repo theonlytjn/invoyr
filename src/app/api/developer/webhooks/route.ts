@@ -3,11 +3,9 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrg } from "@/lib/auth";
 import { generateWebhookSecret } from "@/lib/webhooks/dispatch";
+import { WEBHOOK_EVENTS } from "@/lib/webhooks/events";
 
-const VALID_EVENTS = [
-  "invoice.sent", "invoice.paid", "invoice.void", "invoice.overdue",
-  "estimate.approved", "estimate.rejected", "payment.received", "client.created",
-];
+const VALID_EVENTS: string[] = WEBHOOK_EVENTS.map((e) => e.value);
 
 const createSchema = z.object({
   url: z.string().url(),

@@ -8,6 +8,7 @@ import { InvoicePaidOwnerEmail } from "@/emails/transactional/InvoicePaidOwnerEm
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { recordPaymentRow } from "@/lib/payments/record-payment-row";
 import { applyInvoicePaymentState } from "@/lib/payments/apply-invoice-payment-state";
+import { queuePaymentWebhooks } from "@/lib/webhooks/invoice-events";
 
 export async function POST(req: NextRequest) {
   const body = await req.text();
@@ -110,6 +111,13 @@ export async function POST(req: NextRequest) {
     entity_id: invoiceId,
     meta: { paypal_capture: captureId, amount: capturedAmount, source: "webhook" },
   });
+
+  queuePaymentWebhooks(
+    invoice.org_id,
+    invoiceId,
+    { amount: capturedAmount, method: "paypal" },
+    newStatus === "paid"
+  );
 
   if (newStatus === "paid") {
     const client = Array.isArray(invoice.clients) ? invoice.clients[0] : invoice.clients;

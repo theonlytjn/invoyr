@@ -13,6 +13,7 @@ import { apiError } from "@/lib/api/errors";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { recordPaymentRow } from "@/lib/payments/record-payment-row";
 import { applyInvoicePaymentState } from "@/lib/payments/apply-invoice-payment-state";
+import { queuePaymentWebhooks } from "@/lib/webhooks/invoice-events";
 
 const bodySchema = z.object({ orderId: z.string().min(1).max(200) });
 
@@ -111,6 +112,13 @@ export async function POST(
     entity_id: invoice.id,
     meta: { paypal_order: orderId, paypal_capture: captureId, amount: capturedAmount },
   });
+
+  queuePaymentWebhooks(
+    invoice.org_id,
+    invoice.id,
+    { amount: capturedAmount, method: "paypal" },
+    newStatus === "paid"
+  );
 
   if (newStatus === "paid") {
     const client = Array.isArray(invoice.clients) ? invoice.clients[0] : invoice.clients;

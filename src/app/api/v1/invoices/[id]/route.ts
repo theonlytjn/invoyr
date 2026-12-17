@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { validateApiKey } from "@/lib/api-key-auth";
+import { invoicePayUrl } from "@/lib/invoices/pay-url";
 
 export async function GET(
   req: NextRequest,
@@ -20,5 +21,5 @@ export async function GET(
     .single();
 
   if (error || !data) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  return NextResponse.json({ data });
+  return NextResponse.json({ data: { ...data, pay_url: invoicePayUrl(data.public_token) } });
 }

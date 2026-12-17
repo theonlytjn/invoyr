@@ -2,7 +2,9 @@ import { createElement } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { sendTransactionalEmail } from "@/lib/resend/send-transactional-email";
-import { dispatchWebhook } from "@/lib/webhooks/dispatch";
+import { queueInvoiceWebhook } from "@/lib/webhooks/invoice-events";
+import { runInBackground } from "@/lib/background";
+import { invoicePayUrl } from "@/lib/invoices/pay-url";
 import { runAutomations } from "@/lib/automations/execute";
 import { InvoiceSentEmail } from "@/emails/transactional/InvoiceSentEmail";
 import { invoiceEmailAmounts } from "@/lib/invoice-totals";
@@ -26,7 +28,7 @@ export const composeSchema = z.object({
 
 export type ComposeOptions = z.infer<typeof composeSchema>;
 
-type SendSource = "manual" | "bulk" | "recurring";
+type SendSource = "manual" | "bulk" | "recurring" | "api";
 
 export type SendInvoiceResult =
   | { ok: true; to: string; cc: string[] }
@@ -42,14 +44,17 @@ const SELECT =
  * webhooks the same way.
  *
  * `supabase` decides who may send: the signed-in user's client (RLS) for the
- * app, the service client for the recurring cron.
+ * app, the service client for the recurring cron and the API. A service-client
+ * caller acting for one org must pass `orgId`, since nothing else scopes it.
  */
 export async function sendInvoiceEmail(
   supabase: SupabaseClient,
   invoiceId: string,
-  { compose = {}, source = "manual" }: { compose?: ComposeOptions; source?: SendSource } = {}
+  { compose = {}, source = "manual", orgId }: { compose?: ComposeOptions; source?: SendSource; orgId?: string } = {}
 ): Promise<SendInvoiceResult> {
-  const { data: invoice } = await supabase.from("invoices").select(SELECT).eq("id", invoiceId).maybeSingle();
+  let query = supabase.from("invoices").select(SELECT).eq("id", invoiceId);
+  if (orgId) query = query.eq("org_id", orgId);
+  const { data: invoice } = await query.maybeSingle();
   if (!invoice) return { ok: false, status: 404, error: "Not found" };
 
   const client = Array.isArray(invoice.clients) ? invoice.clients[0] : invoice.clients;
@@ -57,13 +62,12 @@ export async function sendInvoiceEmail(
 
   if (!client?.email) return { ok: false, status: 400, error: "Client has no email address" };
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://app.invoyr.io";
-  if (!invoice.public_token) {
+  const payUrl = invoicePayUrl(invoice.public_token);
+  if (!payUrl) {
     // Without a token there is no page the client can pay on. Never fall back
     // to a link into the owner's own app.
     return { ok: false, status: 500, error: "This invoice has no payment link. Please contact support." };
   }
-  const payUrl = `${appUrl}/pay/${invoice.public_token}`;
 
   const cc = ccRecipients(client.email, compose.cc ?? client.cc_emails);
   const subject = compose.subject || INVOICE_SENT_COPY.subject(invoice.invoice_number, org?.name);
@@ -105,8 +109,17 @@ export async function sendInvoiceEmail(
 
   await supabase
     .from("invoices")
-    .update({ status: "sent", sent_at: new Date().toISOString() })
+    .update({ sent_at: new Date().toISOString() })
     .eq("id", invoice.id);
+
+  // Only a first send moves the status on. Re-sending a part-paid or overdue
+  // invoice must not wipe what is known about its payment, and matching on the
+  // stored status covers a payment that landed while the email was going out.
+  await supabase
+    .from("invoices")
+    .update({ status: "sent" })
+    .eq("id", invoice.id)
+    .in("status", ["draft", "issued"]);
 
   await supabase.from("audit_logs").insert({
     org_id: invoice.org_id,
@@ -122,22 +135,16 @@ export async function sendInvoiceEmail(
     },
   });
 
-  runAutomations(invoice.org_id, "invoice.sent", {
+  runInBackground("automation invoice.sent", () => runAutomations(invoice.org_id, "invoice.sent", {
     invoice_id: invoice.id,
     invoice_number: invoice.invoice_number,
     client_name: client.name ?? undefined,
     client_email: client.email ?? undefined,
     amount: invoice.total,
     currency: invoice.currency,
-  }).catch(() => {});
+  }));
 
-  dispatchWebhook(invoice.org_id, "invoice.sent", {
-    id: invoice.id,
-    invoice_number: invoice.invoice_number,
-    client_email: client.email,
-    total: invoice.total,
-    currency: invoice.currency,
-  }).catch(() => {});
+  queueInvoiceWebhook(invoice.org_id, "invoice.sent", invoice.id, { client_email: client.email });
 
   return { ok: true, to: client.email, cc };
 }

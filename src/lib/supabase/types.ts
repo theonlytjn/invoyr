@@ -182,6 +182,8 @@ export interface Invoice {
   credit_applied: number;
   /** False = no card or PayPal on the pay page; bank transfer only. */
   accept_card: boolean;
+  /** The caller's own reference for an invoice created through the API; unique per org. */
+  external_ref?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -486,6 +488,8 @@ export interface AutomationRule {
 
 export type WebhookEventType =
   | "invoice.sent"
+  | "invoice.viewed"
+  | "invoice.partial_payment"
   | "invoice.paid"
   | "invoice.void"
   | "invoice.overdue"
@@ -500,6 +504,7 @@ export interface ApiKey {
   name: string;
   key_prefix: string;
   key_hash: string;
+  scopes: ("read" | "write")[];
   last_used_at: string | null;
   expires_at: string | null;
   revoked_at: string | null;

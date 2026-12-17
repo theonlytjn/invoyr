@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrgPermission } from "@/lib/permissions";
-import { dispatchWebhook } from "@/lib/webhooks/dispatch";
+import { queueInvoiceWebhook } from "@/lib/webhooks/invoice-events";
 import { isVoidable } from "@/lib/bulk-actions";
 import { denyAccountant } from "@/lib/accountant";
 
@@ -51,10 +51,7 @@ export async function POST(
     meta: { invoice_number: invoice.invoice_number },
   });
 
-  dispatchWebhook(invoice.org_id, "invoice.void", {
-    id: invoice.id,
-    invoice_number: invoice.invoice_number,
-  }).catch(() => {});
+  queueInvoiceWebhook(invoice.org_id, "invoice.void", invoice.id);
 
   return NextResponse.json({ ok: true });
 }

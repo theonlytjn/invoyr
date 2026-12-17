@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { computeTotals, DISCOUNT_REASON_MAX_LENGTH } from "@/lib/invoice-totals";
-import { claimDocumentNumber, formatDocumentNumber } from "@/lib/document-number";
+import { buildInvoiceFields, buildItemRows, createInvoice } from "@/lib/invoices/create-invoice";
 import { formatDateInput } from "@/lib/utils";
 import LineItemsEditor, { type LineItemRow } from "./LineItemsEditor";
 import { TEMPLATE_MAP, TEMPLATE_LABELS } from "@/components/invoice-templates";
@@ -78,6 +78,8 @@ export default function InvoiceForm({ org, clients, invoice, existingItems, invo
     setDueDate(base.toISOString().slice(0, 10));
   }
 
+  // New invoices are in GBP; editing keeps whatever currency the invoice has.
+  const currency = invoice?.currency ?? "GBP";
   const totals = computeTotals(items, discount);
   // A reason only means something beside a discount the client will actually see.
   const savedDiscountReason = totals.discount > 0 ? discountReason.trim() || null : null;
@@ -88,91 +90,44 @@ export default function InvoiceForm({ org, clients, invoice, existingItems, invo
     setError(null);
     const supabase = createClient();
 
-    const payload = {
-      org_id: org.id,
-      client_id: clientId || null,
-      invoice_number: invoiceNumber,
-      status,
+    const fields = {
+      clientId,
       template,
-      issue_date: issueDate,
-      due_date: dueDate || null,
-      currency: "GBP",
-      subtotal: totals.subtotal,
-      vat_amount: totals.vat_amount,
-      discount: totals.discount,
-      discount_reason: savedDiscountReason,
-      total: totals.total,
-      notes: notes || null,
-      terms: terms || null,
-      po_number: poNumber || null,
-      accept_card: acceptCard,
+      issueDate,
+      dueDate,
+      currency,
+      discount,
+      discountReason,
+      notes,
+      terms,
+      poNumber,
+      acceptCard,
+      items,
     };
 
     if (mode === "create") {
-      // The number shown on the form is only a preview. The real one is
-      // claimed here, at save time, so an abandoned form doesn't burn a number
-      // and two people saving at once can't get the same one.
-      let claimedNumber: string;
-      try {
-        const n = await claimDocumentNumber(supabase, org.id, "invoice");
-        claimedNumber = formatDocumentNumber(org.invoice_prefix ?? "INV", n);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Couldn't reserve an invoice number. Please try again.");
-        setSaving(false);
-        return;
-      }
-
-      const { data: inv, error: invErr } = await supabase
-        .from("invoices")
-        .insert({ ...payload, invoice_number: claimedNumber })
-        .select()
-        .single();
-
-      if (invErr || !inv) {
-        setError(invErr?.message ?? "Failed to create invoice");
-        setSaving(false);
-        return;
-      }
-
-      const { error: itemsErr } = await supabase.from("invoice_items").insert(
-        items.map((item, idx) => ({
-          invoice_id: inv.id,
-          description: item.description,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-          vat_rate: item.vat_rate,
-          sort_order: idx,
-        }))
-      );
-
-      if (itemsErr) {
-        // An invoice carrying a total with no lines is worse than no invoice at
-        // all, and it would keep the invoice number. Undo the header.
-        await supabase.from("invoices").delete().eq("id", inv.id);
-        setError(itemsErr.message);
-        setSaving(false);
-        return;
-      }
-
-      const { error: auditErr } = await supabase.from("audit_logs").insert({
-        org_id: org.id,
-        action: "invoice.created",
-        entity_type: "invoice",
-        entity_id: inv.id,
-        meta: { invoice_number: inv.invoice_number },
+      // The number shown on the form is only a preview; createInvoice claims
+      // the real one as it saves.
+      const result = await createInvoice(supabase, {
+        ...fields,
+        orgId: org.id,
+        invoicePrefix: org.invoice_prefix,
+        status,
       });
 
-      // Best-effort: the invoice exists, so a missing history row must not fail
-      // the save — but it is logged rather than discarded.
-      if (auditErr) console.error("invoice.created audit log failed", auditErr);
+      if (!result.invoice) {
+        setError(result.error);
+        setSaving(false);
+        return;
+      }
 
-      router.push(`/invoices/${inv.id}`);
+      router.push(`/invoices/${result.invoice.id}`);
     } else if (invoice) {
       // `.select()` is load-bearing: a row hidden by RLS is filtered rather than
       // rejected, so an UPDATE that changes nothing still returns error: null.
       const { data: updated, error: updateErr } = await supabase
         .from("invoices")
-        .update({ ...payload, invoice_number: undefined })
+        .update({ ...buildInvoiceFields(fields), org_id: org.id, status })
         .eq("id", invoice.id)
         .select("id");
 
@@ -185,16 +140,9 @@ export default function InvoiceForm({ org, clients, invoice, existingItems, invo
       // New lines are written BEFORE the old ones are removed. The previous
       // order (delete, then insert) meant a failed insert left the invoice with
       // its total and no line items at all, and still redirected as a success.
-      const { error: insertErr } = await supabase.from("invoice_items").insert(
-        items.map((item, idx) => ({
-          invoice_id: invoice.id,
-          description: item.description,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-          vat_rate: item.vat_rate,
-          sort_order: idx,
-        }))
-      );
+      const { error: insertErr } = await supabase
+        .from("invoice_items")
+        .insert(buildItemRows(invoice.id, items));
 
       if (insertErr) {
         setError(insertErr.message);
@@ -340,7 +288,7 @@ export default function InvoiceForm({ org, clients, invoice, existingItems, invo
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
             <div className="space-y-3 sm:w-64">
               <div className="space-y-1.5">
-                <Label htmlFor="invoice-discount">Discount ({invoice?.currency ?? "GBP"})</Label>
+                <Label htmlFor="invoice-discount">Discount ({currency})</Label>
                 <Input
                   id="invoice-discount"
                   type="number"
@@ -373,23 +321,23 @@ export default function InvoiceForm({ org, clients, invoice, existingItems, invo
             <div className="w-52 space-y-1.5 text-sm">
               <div className="flex justify-between text-neutral-500">
                 <span>Subtotal</span>
-                <span>{formatCurrency(totals.subtotal)}</span>
+                <span>{formatCurrency(totals.subtotal, currency)}</span>
               </div>
               <div className="flex justify-between text-neutral-500">
                 <span>VAT</span>
-                <span>{formatCurrency(totals.vat_amount)}</span>
+                <span>{formatCurrency(totals.vat_amount, currency)}</span>
               </div>
               {totals.discount > 0 && (
                 <div className="flex justify-between gap-3 text-neutral-500">
                   <span className="min-w-0 break-words">
                     Discount{savedDiscountReason ? ` (${savedDiscountReason})` : ""}
                   </span>
-                  <span className="shrink-0">−{formatCurrency(totals.discount)}</span>
+                  <span className="shrink-0">−{formatCurrency(totals.discount, currency)}</span>
                 </div>
               )}
               <div className="flex justify-between font-bold text-base pt-2 border-t border-neutral-200 dark:border-neutral-700 dark:text-neutral-50">
                 <span>Total</span>
-                <span>{formatCurrency(totals.total)}</span>
+                <span>{formatCurrency(totals.total, currency)}</span>
               </div>
             </div>
           </div>
@@ -470,7 +418,7 @@ export default function InvoiceForm({ org, clients, invoice, existingItems, invo
                   discount: totals.discount,
                   discount_reason: savedDiscountReason,
                   total: totals.total,
-                  currency: "GBP",
+                  currency,
                   notes: notes || null,
                   terms: terms || null,
                   template,

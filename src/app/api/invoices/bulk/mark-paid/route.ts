@@ -4,6 +4,7 @@ import { bulkIdsSchema } from "@/lib/bulk-request";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrg } from "@/lib/auth";
 import { outstandingBalance, partitionMarkPaid, summarise } from "@/lib/bulk-actions";
+import { queuePaymentWebhooks } from "@/lib/webhooks/invoice-events";
 
 const schema = z.object({
   ids: bulkIdsSchema(),
@@ -106,6 +107,10 @@ export async function POST(req: NextRequest) {
       ids: partition.deletable.map((i) => i.id),
       error: auditError.message,
     });
+  }
+
+  for (const inv of partition.deletable) {
+    queuePaymentWebhooks(org.id, inv.id, { amount: balanceOf.get(inv.id) ?? 0, method }, true);
   }
 
   return NextResponse.json(result);

@@ -1708,3 +1708,48 @@ end $$;
 -- rows stored before this were all money out, hence the default.
 alter table public.bank_transactions add column if not exists direction text not null default 'out' check (direction in ('in','out'));
 create index if not exists bank_transactions_unreconciled_idx on public.bank_transactions(org_id, date desc) where reconciled_at is null and ignored = false;
+
+-- ----------------------------------------------------------------
+-- 26. API WRITE ACCESS (INV-011)
+-- ----------------------------------------------------------------
+-- What a key may do. Keys made before this stay read-only.
+alter table public.api_keys add column if not exists scopes text[] not null default '{read}'
+  check (scopes <@ array['read','write']::text[] and 'read' = any(scopes));
+
+-- The caller's own reference for an invoice, so a retried API call can never
+-- create a second one.
+alter table public.invoices add column if not exists external_ref text;
+create unique index if not exists invoices_external_ref_idx
+  on public.invoices(org_id, external_ref) where external_ref is not null;
+
+-- A write key can bill clients as the business. RLS on api_keys lets any member
+-- insert or update rows directly, so without this an accountant or member could
+-- give themselves write access through the API that their role doesn't have.
+create or replace function public.guard_api_key_write_scope()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null or not ('write' = any(new.scopes)) then return new; end if;
+  -- Revoking, renaming and similar edits to an existing write key are fine;
+  -- swapping its secret, moving it or un-revoking it is the same as making one.
+  if TG_OP = 'UPDATE' and new.scopes = old.scopes and new.key_hash = old.key_hash and new.org_id = old.org_id
+     and (old.revoked_at is null or new.revoked_at is not null)
+     and new.expires_at is not distinct from old.expires_at then
+    return new;
+  end if;
+  if not exists (
+    select 1 from public.org_members
+    where org_id = new.org_id and user_id = auth.uid() and role in ('owner','admin')
+  ) then
+    raise exception 'Only owners and admins can create a read and write key.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.guard_api_key_write_scope() from public, anon, authenticated;
+
+do $$ begin
+  if not exists (select 1 from pg_trigger where tgname = 'trg_api_key_write_scope') then
+    create trigger trg_api_key_write_scope before insert or update on public.api_keys
+      for each row execute function public.guard_api_key_write_scope();
+  end if;
+end $$;

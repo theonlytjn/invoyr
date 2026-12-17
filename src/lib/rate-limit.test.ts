@@ -55,3 +55,10 @@ describe("checkLimit", () => {
     expect(await checkLimit(broken, "k")).toEqual({ success: true });
   });
 });
+
+describe("checkLimit retryAfter", () => {
+  it("says how many seconds until the window resets", async () => {
+    const deny = { limit: async () => ({ success: false, reset: Date.now() + 4_200 }) };
+    expect(await checkLimit(deny, "k")).toEqual({ success: false, retryAfter: 5 });
+  });
+});
